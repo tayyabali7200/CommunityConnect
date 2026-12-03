@@ -1,0 +1,2 @@
+# CommunityConnect
+community platform application
