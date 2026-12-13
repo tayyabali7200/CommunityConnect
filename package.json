@@ -42,6 +42,7 @@
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
     "prettier": "^3.10.2",
+    "supabase": "^3.6.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -51,7 +52,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest --watchAll=false"
+    "test": "jest --watchAll=false",
+    "db:push": "supabase db push",
+    "gen:types": "supabase gen types typescript --linked > src/types/database.ts"
   },
   "jest": {
     "preset": "jest-expo",

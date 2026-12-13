@@ -149,8 +149,8 @@ Keep `.env.example` in sync with these names whenever a variable is added.
 - Test: `npm test -- --watchAll=false`
 - Check Expo compatibility: `npx expo-doctor`
 - Build check: `npx expo export --platform android`
-- Database: `npx supabase link --project-ref <ref>`, then `npx supabase db push`
-- Regenerate DB types: `npx supabase gen types typescript --linked > src/types/database.ts`
+- Database: `npx supabase link --project-ref <ref>`, then `npm run db:push`
+- Regenerate DB types: `npm run gen:types`
 
 ## 11. Definition of Done (for every task)
 - [ ] Code compiles: `npx tsc --noEmit` clean
