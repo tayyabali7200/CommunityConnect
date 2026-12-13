@@ -1,2 +1,2 @@
 # CommunityConnect
-community platform application hhhhbhhh
+community platform application 
