@@ -1,0 +1,115 @@
+import { logger } from '@/lib/logger';
+
+export class AppError extends Error {
+  readonly code: string;
+  readonly userMessage: string;
+
+  constructor(code: string, userMessage: string) {
+    super(userMessage);
+    this.name = 'AppError';
+    this.code = code;
+    this.userMessage = userMessage;
+  }
+}
+
+interface ErrorLike {
+  code?: unknown;
+  message?: unknown;
+  status?: unknown;
+  name?: unknown;
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value.toLowerCase() : '';
+}
+
+/**
+ * Maps Supabase auth, PostgREST, and network errors into safe, user-facing AppError instances
+ * without exposing raw server text that may contain emails or tokens.
+ */
+export function toAppError(error: unknown): AppError {
+  if (error instanceof AppError) {
+    return error;
+  }
+
+  const errObj: ErrorLike = typeof error === 'object' && error !== null ? (error as ErrorLike) : {};
+
+  const code = asString(errObj.code);
+  const message = asString(errObj.message);
+  const name = asString(errObj.name);
+  const status = typeof errObj.status === 'number' ? errObj.status : undefined;
+
+  if (process.env.NODE_ENV !== 'test') {
+    const reason =
+      message.includes('sending') && message.includes('email')
+        ? 'email_send_failed'
+        : message.includes('database error')
+          ? 'database_error'
+          : 'other';
+    logger.warn('Auth/API error mapped', { name, code, status, reason });
+  }
+
+  if (
+    code === 'email_not_confirmed' ||
+    message.includes('email not confirmed') ||
+    message.includes('confirm your email')
+  ) {
+    return new AppError(
+      'EMAIL_NOT_CONFIRMED',
+      'Please verify your email address before logging in.',
+    );
+  }
+
+  if (
+    code === 'invalid_credentials' ||
+    message.includes('invalid login credentials') ||
+    message.includes('invalid email or password')
+  ) {
+    return new AppError('INVALID_CREDENTIALS', 'Incorrect email or password.');
+  }
+
+  if (
+    status === 429 ||
+    code === 'over_request_rate_limit' ||
+    code === 'over_email_send_rate_limit' ||
+    code === 'over_sms_send_rate_limit' ||
+    message.includes('rate limit') ||
+    message.includes('too many requests') ||
+    message.includes('only request this after')
+  ) {
+    return new AppError('RATE_LIMITED', 'Too many attempts. Please wait a minute and try again.');
+  }
+
+  if (
+    code === 'otp_expired' ||
+    code === 'otp_disabled' ||
+    message.includes('token has expired') ||
+    (message.includes('otp') && (message.includes('invalid') || message.includes('expired'))) ||
+    (message.includes('token') && (message.includes('invalid') || message.includes('expired')))
+  ) {
+    return new AppError('INVALID_OTP', 'That code is invalid or has expired.');
+  }
+
+  if (
+    (name === 'authretryablefetcherror' &&
+      (status === undefined ||
+        status === 0 ||
+        status === 502 ||
+        status === 503 ||
+        status === 504)) ||
+    status === 0 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    message.includes('network request failed') ||
+    message.includes('failed to fetch') ||
+    message.includes('network error') ||
+    message.includes('fetch failed') ||
+    message.includes('etimedout') ||
+    message.includes('econnrefused')
+  ) {
+    return new AppError('NETWORK_ERROR', "Can't reach the server. Check your connection.");
+  }
+
+  return new AppError('UNKNOWN_ERROR', 'Something went wrong. Please try again.');
+}
