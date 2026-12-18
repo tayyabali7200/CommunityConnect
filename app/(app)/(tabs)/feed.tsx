@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar, Card, Chip, StatusBadge } from '@/components/ui';
+import { Avatar, Card, Chip, Skeleton, StatusBadge } from '@/components/ui';
+import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
+import { NoCommunityEmptyState } from '@/features/communities/components/NoCommunityEmptyState';
 import {
   CATEGORY_META,
   colors,
@@ -58,6 +60,29 @@ const SAMPLE_POSTS: SamplePost[] = [
 ];
 
 export default function FeedScreen() {
+  const { activeCommunity, isLoading } = useActiveCommunity();
+
+  if (isLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Card style={styles.card}>
+          <Skeleton width="45%" height={18} />
+          <Skeleton width="90%" height={16} />
+          <Skeleton width="70%" height={14} />
+        </Card>
+        <Card style={styles.card}>
+          <Skeleton width="40%" height={18} />
+          <Skeleton width="85%" height={16} />
+          <Skeleton width="60%" height={14} />
+        </Card>
+      </View>
+    );
+  }
+
+  if (!activeCommunity) {
+    return <NoCommunityEmptyState />;
+  }
+
   return (
     <ScrollView
       style={styles.screen}
@@ -66,7 +91,7 @@ export default function FeedScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.title}>Feed</Text>
-        <Text style={styles.subtitle}>Top community issues ranked by neighbor votes</Text>
+        <Text style={styles.subtitle}>Top issues in {activeCommunity.name}</Text>
       </View>
 
       {/* TEMPORARY fake data — remove in Phase 5 */}
@@ -112,6 +137,12 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: colors.background,
+    padding: spacing.base,
+    gap: spacing.md,
   },
   content: {
     padding: spacing.base,

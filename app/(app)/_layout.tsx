@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 
 import { useSession } from '@/features/auth/SessionProvider';
+import { ActiveCommunityProvider } from '@/features/communities/ActiveCommunityProvider';
 
 export default function AppGroupLayout() {
   const { session, isLoading } = useSession();
@@ -13,5 +14,9 @@ export default function AppGroupLayout() {
     return <Redirect href="/(auth)/login" />;
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <ActiveCommunityProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </ActiveCommunityProvider>
+  );
 }

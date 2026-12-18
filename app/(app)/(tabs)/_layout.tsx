@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
+import { CommunitySwitcher } from '@/features/communities/components/CommunitySwitcher';
 import { colors, typography } from '@/theme';
 
 export default function TabsLayout() {
@@ -33,6 +34,7 @@ export default function TabsLayout() {
         options={{
           title: 'Feed',
           tabBarLabel: 'Feed',
+          headerTitle: () => <CommunitySwitcher />,
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? 'newspaper' : 'newspaper-outline'}
@@ -47,6 +49,7 @@ export default function TabsLayout() {
         options={{
           title: 'Create Post',
           tabBarLabel: 'Create Post',
+          headerTitle: () => <CommunitySwitcher />,
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? 'add-circle' : 'add-circle-outline'}
@@ -61,6 +64,7 @@ export default function TabsLayout() {
         options={{
           title: 'Admin Actions',
           tabBarLabel: 'Admin Actions',
+          headerTitle: () => <CommunitySwitcher />,
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? 'shield-checkmark' : 'shield-checkmark-outline'}

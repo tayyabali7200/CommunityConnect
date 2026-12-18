@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar, Button, Card, EmptyState, Skeleton } from '@/components/ui';
+import { Avatar, Button, Card, Skeleton } from '@/components/ui';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useProfile, useSignOut } from '@/features/auth/hooks';
+import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
+import { MembershipBadges } from '@/features/communities/components/MembershipBadges';
 import { colors, spacing, typography } from '@/theme';
 
 export default function ProfileScreen() {
@@ -11,6 +13,7 @@ export default function ProfileScreen() {
   const { user } = useSession();
   const profileQuery = useProfile();
   const signOut = useSignOut();
+  const { communities, activeCommunity, isLoading: communitiesLoading } = useActiveCommunity();
 
   const fullName = profileQuery.data?.full_name ?? '';
   const email = user?.email ?? '';
@@ -30,7 +33,11 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
       <Card style={styles.accountCard}>
         <View style={styles.accountRow}>
           <Avatar name={displayName} imageUrl={profileQuery.data?.avatar_url} size="lg" />
@@ -64,12 +71,48 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      <Card>
-        <EmptyState
-          icon="people-outline"
-          title="Communities"
-          message="Community switcher, memberships, and invite tools are coming in Phase 4."
-        />
+      <Card style={styles.communitiesCard}>
+        <Text style={styles.sectionTitle}>My Communities</Text>
+
+        {communitiesLoading ? (
+          <View style={styles.loadingRows}>
+            <Skeleton width="60%" height={18} />
+            <Skeleton width="45%" height={14} />
+          </View>
+        ) : communities.length === 0 ? (
+          <Text style={styles.emptyText}>
+            You have not joined any communities yet. Create one or join with an invite code.
+          </Text>
+        ) : (
+          <View style={styles.communityList}>
+            {communities.map((community) => {
+              const isCurrent = activeCommunity?.id === community.id;
+              return (
+                <View key={community.id} style={styles.communityRow}>
+                  <View style={styles.communityHeader}>
+                    <Text style={styles.communityName}>
+                      {community.name}
+                      {isCurrent ? ' (Active)' : ''}
+                    </Text>
+                    <MembershipBadges role={community.role} status={community.status} />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        <View style={styles.communityActions}>
+          <Button
+            title="Create a community"
+            onPress={() => router.push('/(app)/communities/create')}
+          />
+          <Button
+            title="Join a community"
+            variant="secondary"
+            onPress={() => router.push('/(app)/communities/join')}
+          />
+        </View>
       </Card>
 
       {__DEV__ ? (
@@ -79,7 +122,7 @@ export default function ProfileScreen() {
           onPress={() => router.push('/dev/styleguide')}
         />
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -87,6 +130,8 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  content: {
     padding: spacing.base,
     gap: spacing.base,
   },
@@ -113,5 +158,44 @@ const styles = StyleSheet.create({
   errorText: {
     ...typography.variants.caption,
     color: colors.danger,
+  },
+  communitiesCard: {
+    gap: spacing.md,
+  },
+  sectionTitle: {
+    ...typography.variants.heading,
+    color: colors.textPrimary,
+  },
+  loadingRows: {
+    gap: spacing.xs,
+  },
+  emptyText: {
+    ...typography.variants.body,
+    color: colors.textSecondary,
+  },
+  communityList: {
+    gap: spacing.sm,
+  },
+  communityRow: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.sm,
+  },
+  communityHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  communityName: {
+    ...typography.variants.body,
+    fontWeight: typography.weights.semibold,
+    color: colors.textPrimary,
+    flexShrink: 1,
+  },
+  communityActions: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
 });

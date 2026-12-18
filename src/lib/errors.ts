@@ -49,6 +49,21 @@ export function toAppError(error: unknown): AppError {
     logger.warn('Auth/API error mapped', { name, code, status, reason });
   }
 
+  if (message.includes('invalid invite code') || (code === 'p0002' && message.includes('invite'))) {
+    return new AppError(
+      'INVALID_INVITE_CODE',
+      "That invite code doesn't exist. Check it and try again.",
+    );
+  }
+
+  if (message.includes('already an active member')) {
+    return new AppError('ALREADY_MEMBER', 'You are already an active member of this community.');
+  }
+
+  if (message.includes('community not found')) {
+    return new AppError('COMMUNITY_NOT_FOUND', 'That community could not be found.');
+  }
+
   if (
     code === 'email_not_confirmed' ||
     message.includes('email not confirmed') ||
