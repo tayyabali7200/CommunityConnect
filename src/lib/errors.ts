@@ -64,6 +64,28 @@ export function toAppError(error: unknown): AppError {
     return new AppError('COMMUNITY_NOT_FOUND', 'That community could not be found.');
   }
 
+  if (message.includes('active community membership required')) {
+    return new AppError(
+      'MEMBERSHIP_REQUIRED',
+      'You need an active membership in this community to do that.',
+    );
+  }
+
+  if (message.includes('not authorized to view this post')) {
+    return new AppError('POST_NOT_FOUND', 'This post is unavailable or you do not have access.');
+  }
+
+  if (message.includes('invalid photo path')) {
+    return new AppError('INVALID_PHOTO_PATH', 'The attached photo could not be saved.');
+  }
+
+  if (message.includes('post description must be between 10 and 500')) {
+    return new AppError(
+      'INVALID_POST_BODY',
+      'Post description must be between 10 and 500 characters.',
+    );
+  }
+
   if (
     code === 'email_not_confirmed' ||
     message.includes('email not confirmed') ||

@@ -1,80 +1,125 @@
-import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar, Card, Chip, Skeleton, StatusBadge } from '@/components/ui';
+import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
 import { NoCommunityEmptyState } from '@/features/communities/components/NoCommunityEmptyState';
-import {
-  CATEGORY_META,
-  colors,
-  radii,
-  spacing,
-  typography,
-  type CategoryKey,
-  type PostStatus,
-} from '@/theme';
+import { CategoryFilterBar } from '@/features/posts/components/CategoryFilterBar';
+import { PostCard } from '@/features/posts/components/PostCard';
+import { useFeed } from '@/features/posts/hooks';
+import { type PostItem } from '@/features/posts/schemas';
+import { colors, spacing, typography, type CategoryKey } from '@/theme';
 
-interface SamplePost {
-  id: string;
-  title: string;
-  summary: string;
-  author: string;
-  timeAgo: string;
-  category: CategoryKey;
-  status: PostStatus;
-  votes: number;
+function FeedSkeletonList() {
+  return (
+    <View style={styles.skeletonList}>
+      {[0, 1, 2].map((index) => (
+        <Card key={index} style={styles.skeletonCard}>
+          <Skeleton width="45%" height={18} />
+          <Skeleton width="95%" height={15} />
+          <Skeleton width="75%" height={15} />
+          <Skeleton width="35%" height={22} />
+        </Card>
+      ))}
+    </View>
+  );
 }
 
-// TEMPORARY fake data — remove in Phase 5
-const SAMPLE_POSTS: SamplePost[] = [
-  {
-    id: 'sample-1',
-    title: 'Low water pressure in Block B since 6 AM',
-    summary: 'Third floor apartments have barely a trickle in the kitchen and bathroom taps today.',
-    author: 'Maya Lin',
-    timeAgo: '2h ago',
-    category: 'water_power',
-    status: 'in_progress',
-    votes: 42,
-  },
-  {
-    id: 'sample-2',
-    title: 'Broken streetlight near North Gate walkway',
-    summary: 'The lamp post beside the pedestrian crossing flickers off completely after 8 PM.',
-    author: 'Anonymous',
-    timeAgo: '5h ago',
-    category: 'security',
-    status: 'under_review',
-    votes: 31,
-  },
-  {
-    id: 'sample-3',
-    title: 'Overflowing recycling bin behind Building 4',
-    summary: 'Pickup missed the corner enclosure yesterday; cardboard is spilling onto the path.',
-    author: 'Jordan Patel',
-    timeAgo: '1d ago',
-    category: 'cleanliness',
-    status: 'resolved',
-    votes: 19,
-  },
-];
+function CommunityFeed({ communityId }: { communityId: string }) {
+  const router = useRouter();
+  const [selectedCategory, setSelectedCategory] = useState<CategoryKey | null>(null);
+  const feedQuery = useFeed(communityId, selectedCategory);
+
+  const posts = useMemo(
+    () => feedQuery.data?.pages.flatMap((page) => page) ?? [],
+    [feedQuery.data],
+  );
+
+  const handleOpenPost = (post: PostItem) => {
+    router.push({ pathname: '/(app)/post/[id]', params: { id: post.id } });
+  };
+
+  const handleEndReached = () => {
+    if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
+      void feedQuery.fetchNextPage();
+    }
+  };
+
+  const renderEmpty = () => {
+    if (feedQuery.isLoading) {
+      return <FeedSkeletonList />;
+    }
+
+    if (feedQuery.isError) {
+      return (
+        <View style={styles.stateContainer}>
+          <Card style={styles.errorCard}>
+            <Text style={styles.errorTitle}>Could not load feed</Text>
+            <Text style={styles.errorMessage}>{feedQuery.error.userMessage}</Text>
+            <Button title="Retry" variant="secondary" onPress={() => void feedQuery.refetch()} />
+          </Card>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.stateContainer}>
+        <Card>
+          <EmptyState
+            icon="document-text-outline"
+            title="No reports yet"
+            message="No reports yet. Be the first to report an issue."
+            actionLabel="Create report"
+            onAction={() => router.push('/(app)/(tabs)/create')}
+          />
+        </Card>
+      </View>
+    );
+  };
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.filterBarContainer}>
+        <CategoryFilterBar selected={selectedCategory} onSelect={setSelectedCategory} />
+      </View>
+
+      <FlatList
+        data={posts}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => <PostCard post={item} onPress={() => handleOpenPost(item)} />}
+        contentContainerStyle={styles.listContent}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListEmptyComponent={renderEmpty}
+        ListFooterComponent={
+          feedQuery.isFetchingNextPage ? (
+            <View style={styles.footerLoader}>
+              <Card style={styles.skeletonCard}>
+                <Skeleton width="45%" height={16} />
+                <Skeleton width="85%" height={14} />
+              </Card>
+            </View>
+          ) : undefined
+        }
+        refreshing={feedQuery.isRefetching && !feedQuery.isFetchingNextPage}
+        onRefresh={() => void feedQuery.refetch()}
+        onEndReached={handleEndReached}
+        onEndReachedThreshold={0.4}
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
+  );
+}
 
 export default function FeedScreen() {
   const { activeCommunity, isLoading } = useActiveCommunity();
 
   if (isLoading) {
     return (
-      <View style={styles.loadingContainer}>
-        <Card style={styles.card}>
-          <Skeleton width="45%" height={18} />
-          <Skeleton width="90%" height={16} />
-          <Skeleton width="70%" height={14} />
-        </Card>
-        <Card style={styles.card}>
-          <Skeleton width="40%" height={18} />
-          <Skeleton width="85%" height={16} />
-          <Skeleton width="60%" height={14} />
-        </Card>
+      <View style={styles.screen}>
+        <View style={styles.loadingWrapper}>
+          <FeedSkeletonList />
+        </View>
       </View>
     );
   }
@@ -83,54 +128,7 @@ export default function FeedScreen() {
     return <NoCommunityEmptyState />;
   }
 
-  return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.header}>
-        <Text style={styles.title}>Feed</Text>
-        <Text style={styles.subtitle}>Top issues in {activeCommunity.name}</Text>
-      </View>
-
-      {/* TEMPORARY fake data — remove in Phase 5 */}
-      {SAMPLE_POSTS.map((post) => (
-        <Card key={post.id} style={styles.card}>
-          <View style={styles.cardTopRow}>
-            <View style={styles.authorRow}>
-              <Avatar name={post.author} size="sm" />
-              <View>
-                <Text style={styles.authorName}>{post.author}</Text>
-                <Text style={styles.timestamp}>{post.timeAgo}</Text>
-              </View>
-            </View>
-            <StatusBadge status={post.status} />
-          </View>
-
-          <Text style={styles.postTitle}>{post.title}</Text>
-          <Text style={styles.postSummary}>{post.summary}</Text>
-
-          <View style={styles.cardFooter}>
-            <Chip label={CATEGORY_META[post.category].label} category={post.category} />
-            <View
-              style={styles.votePill}
-              accessibilityRole="text"
-              accessibilityLabel={`${post.votes} votes`}
-            >
-              <Ionicons
-                name="arrow-up"
-                size={16}
-                color={colors.primary}
-                accessibilityElementsHidden
-              />
-              <Text style={styles.voteCount}>{post.votes}</Text>
-            </View>
-          </View>
-        </Card>
-      ))}
-    </ScrollView>
-  );
+  return <CommunityFeed key={activeCommunity.id} communityId={activeCommunity.id} />;
 }
 
 const styles = StyleSheet.create({
@@ -138,78 +136,48 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  loadingContainer: {
-    flex: 1,
+  filterBarContainer: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
     backgroundColor: colors.background,
+  },
+  loadingWrapper: {
     padding: spacing.base,
-    gap: spacing.md,
   },
-  content: {
+  listContent: {
     padding: spacing.base,
+    paddingBottom: spacing.xxl,
+    flexGrow: 1,
+  },
+  separator: {
+    height: spacing.md,
+  },
+  skeletonList: {
     gap: spacing.md,
   },
-  header: {
-    gap: spacing.xs,
-    marginBottom: spacing.xs,
-  },
-  title: {
-    ...typography.variants.title,
-    color: colors.textPrimary,
-  },
-  subtitle: {
-    ...typography.variants.body,
-    color: colors.textSecondary,
-  },
-  card: {
-    gap: spacing.md,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  skeletonCard: {
     gap: spacing.sm,
   },
-  authorRow: {
-    flexDirection: 'row',
+  footerLoader: {
+    marginTop: spacing.md,
+  },
+  stateContainer: {
+    paddingTop: spacing.base,
+  },
+  errorCard: {
+    gap: spacing.md,
     alignItems: 'center',
-    gap: spacing.sm,
-    flexShrink: 1,
   },
-  authorName: {
-    ...typography.variants.body,
-    fontWeight: typography.weights.semibold,
-    color: colors.textPrimary,
-  },
-  timestamp: {
-    ...typography.variants.caption,
-    color: colors.textSecondary,
-  },
-  postTitle: {
+  errorTitle: {
     ...typography.variants.heading,
     color: colors.textPrimary,
+    textAlign: 'center',
   },
-  postSummary: {
+  errorMessage: {
     ...typography.variants.body,
     color: colors.textSecondary,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  votePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.primaryTint,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radii.full,
-  },
-  voteCount: {
-    ...typography.variants.caption,
-    fontWeight: typography.weights.bold,
-    color: colors.primary,
+    textAlign: 'center',
   },
 });

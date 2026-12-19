@@ -1,0 +1,290 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Avatar, Button, Card, Chip, EmptyState, Skeleton, StatusBadge } from '@/components/ui';
+import { PostPhoto } from '@/features/posts/components/PostPhoto';
+import { usePost } from '@/features/posts/hooks';
+import { getDisplayAuthor } from '@/features/posts/schemas';
+import { CATEGORY_META, colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
+import { timeAgo } from '@/utils/timeAgo';
+
+export default function PostDetailScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const postId = typeof id === 'string' && id.length > 0 ? id : null;
+  const postQuery = usePost(postId);
+
+  const renderContent = () => {
+    if (!postId) {
+      return (
+        <Card>
+          <EmptyState
+            icon="alert-circle-outline"
+            title="Report not found"
+            message="This report could not be located."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
+        </Card>
+      );
+    }
+
+    if (postQuery.isLoading) {
+      return (
+        <Card style={styles.skeletonCard}>
+          <Skeleton width="50%" height={20} />
+          <Skeleton width="100%" height={18} />
+          <Skeleton width="90%" height={18} />
+          <Skeleton width="100%" height={220} />
+        </Card>
+      );
+    }
+
+    if (postQuery.isError) {
+      return (
+        <Card style={styles.errorCard}>
+          <Text style={styles.errorTitle}>Could not load report</Text>
+          <Text style={styles.errorMessage}>{postQuery.error.userMessage}</Text>
+          <Button title="Retry" variant="secondary" onPress={() => void postQuery.refetch()} />
+        </Card>
+      );
+    }
+
+    const post = postQuery.data;
+    if (!post) {
+      return (
+        <Card>
+          <EmptyState
+            icon="document-text-outline"
+            title="Report not found"
+            message="This report may have been removed or you may not have access."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
+        </Card>
+      );
+    }
+
+    const displayAuthor = getDisplayAuthor(post);
+
+    return (
+      <View style={styles.detailStack}>
+        <Card style={styles.postCard}>
+          <View style={styles.topRow}>
+            <View style={styles.authorRow}>
+              {post.is_anonymous ? (
+                <View style={styles.anonIconCircle} accessibilityElementsHidden>
+                  <Ionicons name="person-outline" size={18} color={colors.textSecondary} />
+                </View>
+              ) : (
+                <Avatar name={displayAuthor} size="md" />
+              )}
+              <View style={styles.authorMeta}>
+                <Text style={styles.authorName}>{displayAuthor}</Text>
+                <Text style={styles.timestamp}>{timeAgo(post.created_at)}</Text>
+              </View>
+            </View>
+            <StatusBadge status={post.status} />
+          </View>
+
+          <Text style={styles.body}>{post.body}</Text>
+
+          {post.photo_path ? <PostPhoto path={post.photo_path} aspectRatio={4 / 3} /> : null}
+
+          <View style={styles.footer}>
+            <Chip label={CATEGORY_META[post.category].label} category={post.category} />
+            <View
+              style={styles.scorePill}
+              accessibilityRole="text"
+              accessibilityLabel={`Score ${post.score}`}
+            >
+              <Ionicons
+                name="arrow-up"
+                size={16}
+                color={colors.primary}
+                accessibilityElementsHidden
+              />
+              <Text style={styles.scoreText}>{post.score}</Text>
+            </View>
+          </View>
+        </Card>
+
+        <Card style={styles.updatesCard}>
+          <View style={styles.updatesHeader}>
+            <Ionicons
+              name="megaphone-outline"
+              size={18}
+              color={colors.primary}
+              accessibilityElementsHidden
+            />
+            <Text style={styles.updatesTitle}>Admin updates will appear here</Text>
+          </View>
+          <Text style={styles.updatesSubtitle}>
+            Official status changes, responses, and resolution photos from your community Admin will
+            be shown in this section.
+          </Text>
+        </Card>
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
+        >
+          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+        </Pressable>
+        <Text style={styles.headerTitle}>Report details</Text>
+        <View style={styles.headerSpacer} />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {renderContent()}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  backButton: {
+    width: TOUCH_TARGET_MIN,
+    height: TOUCH_TARGET_MIN,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.full,
+  },
+  backButtonPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  headerTitle: {
+    ...typography.variants.heading,
+    color: colors.textPrimary,
+  },
+  headerSpacer: {
+    width: TOUCH_TARGET_MIN,
+  },
+  content: {
+    padding: spacing.base,
+    paddingBottom: spacing.xxl,
+  },
+  detailStack: {
+    gap: spacing.base,
+  },
+  postCard: {
+    gap: spacing.md,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  authorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 1,
+  },
+  anonIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authorMeta: {
+    flexShrink: 1,
+  },
+  authorName: {
+    ...typography.variants.body,
+    fontWeight: typography.weights.semibold,
+    color: colors.textPrimary,
+  },
+  timestamp: {
+    ...typography.variants.caption,
+    color: colors.textSecondary,
+  },
+  body: {
+    ...typography.variants.body,
+    color: colors.textPrimary,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  scorePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.primaryTint,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.full,
+  },
+  scoreText: {
+    ...typography.variants.caption,
+    fontWeight: typography.weights.bold,
+    color: colors.primary,
+  },
+  updatesCard: {
+    gap: spacing.xs,
+    backgroundColor: colors.surfaceMuted,
+  },
+  updatesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  updatesTitle: {
+    ...typography.variants.body,
+    fontWeight: typography.weights.semibold,
+    color: colors.textPrimary,
+  },
+  updatesSubtitle: {
+    ...typography.variants.caption,
+    color: colors.textSecondary,
+  },
+  skeletonCard: {
+    gap: spacing.md,
+  },
+  errorCard: {
+    gap: spacing.md,
+    alignItems: 'center',
+  },
+  errorTitle: {
+    ...typography.variants.heading,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  errorMessage: {
+    ...typography.variants.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+});
