@@ -1,8 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
+import { Button, Card, EmptyState, OfflineHint, Skeleton } from '@/components/ui';
 import { AdminQueueRow } from '@/features/admin/components/AdminQueueRow';
 import { QueueFilterBar } from '@/features/admin/components/QueueFilterBar';
 import { UpdateFeedCard } from '@/features/admin/components/UpdateFeedCard';
@@ -33,9 +34,19 @@ function LoadingSkeleton() {
 
 function AdminDashboard({ communityId }: { communityId: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<QueueFilter>('open');
   const queueQuery = useAdminQueue(communityId, filter);
   const membersQuery = useMembers(communityId);
+
+  const isAccessRevoked = queueQuery.isError && queueQuery.error.code === 'ACCESS_REVOKED';
+  const isNetworkError = queueQuery.isError && queueQuery.error.code === 'NETWORK_ERROR';
+
+  useEffect(() => {
+    if (!isAccessRevoked) return;
+    void queryClient.invalidateQueries({ queryKey: ['my-communities'] });
+    router.replace('/(app)/communities/switch');
+  }, [isAccessRevoked, queryClient, router]);
 
   const pendingCount = useMemo(
     () => (membersQuery.data ?? []).filter((m) => m.status === 'pending').length,
@@ -58,11 +69,14 @@ function AdminDashboard({ communityId }: { communityId: string }) {
 
     if (queueQuery.isError) {
       return (
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Could not load admin queue</Text>
-          <Text style={styles.errorMessage}>{queueQuery.error.userMessage}</Text>
-          <Button title="Retry" variant="secondary" onPress={() => void queueQuery.refetch()} />
-        </Card>
+        <View style={styles.errorWrap}>
+          {isNetworkError ? <OfflineHint /> : null}
+          <Card style={styles.errorCard}>
+            <Text style={styles.errorTitle}>Could not load admin queue</Text>
+            <Text style={styles.errorMessage}>{queueQuery.error.userMessage}</Text>
+            <Button title="Retry" variant="secondary" onPress={() => void queueQuery.refetch()} />
+          </Card>
+        </View>
       );
     }
 
@@ -153,7 +167,17 @@ function AdminDashboard({ communityId }: { communityId: string }) {
 
 function MemberUpdatesFeed({ communityId }: { communityId: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const updatesQuery = useCommunityUpdates(communityId);
+
+  const isAccessRevoked = updatesQuery.isError && updatesQuery.error.code === 'ACCESS_REVOKED';
+  const isNetworkError = updatesQuery.isError && updatesQuery.error.code === 'NETWORK_ERROR';
+
+  useEffect(() => {
+    if (!isAccessRevoked) return;
+    void queryClient.invalidateQueries({ queryKey: ['my-communities'] });
+    router.replace('/(app)/communities/switch');
+  }, [isAccessRevoked, queryClient, router]);
 
   const items = useMemo(
     () => updatesQuery.data?.pages.flatMap((page) => page) ?? [],
@@ -171,11 +195,14 @@ function MemberUpdatesFeed({ communityId }: { communityId: string }) {
 
     if (updatesQuery.isError) {
       return (
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Could not load updates</Text>
-          <Text style={styles.errorMessage}>{updatesQuery.error.userMessage}</Text>
-          <Button title="Retry" variant="secondary" onPress={() => void updatesQuery.refetch()} />
-        </Card>
+        <View style={styles.errorWrap}>
+          {isNetworkError ? <OfflineHint /> : null}
+          <Card style={styles.errorCard}>
+            <Text style={styles.errorTitle}>Could not load updates</Text>
+            <Text style={styles.errorMessage}>{updatesQuery.error.userMessage}</Text>
+            <Button title="Retry" variant="secondary" onPress={() => void updatesQuery.refetch()} />
+          </Card>
+        </View>
       );
     }
 
@@ -344,6 +371,9 @@ const styles = StyleSheet.create({
   },
   footerLoader: {
     marginTop: spacing.md,
+  },
+  errorWrap: {
+    gap: spacing.md,
   },
   errorCard: {
     gap: spacing.md,

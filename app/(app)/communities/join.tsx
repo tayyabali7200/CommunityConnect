@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -27,6 +27,7 @@ export default function JoinCommunityScreen() {
   const [codeSuccessId, setCodeSuccessId] = useState<string | null>(null);
   const [codeBannerError, setCodeBannerError] = useState<string | null>(null);
   const [scannerVisible, setScannerVisible] = useState(false);
+  const joiningRef = useRef(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [requestError, setRequestError] = useState<string | null>(null);
@@ -53,6 +54,8 @@ export default function JoinCommunityScreen() {
   };
 
   const submitNormalizedCode = async (normalizedCode: string) => {
+    if (joiningRef.current || joinByCode.isPending) return;
+    joiningRef.current = true;
     setCodeBannerError(null);
     setCodeSuccessId(null);
     setCodeError(undefined);
@@ -66,6 +69,8 @@ export default function JoinCommunityScreen() {
       setCodeBannerError(
         err instanceof AppError ? err.userMessage : 'Something went wrong. Please try again.',
       );
+    } finally {
+      joiningRef.current = false;
     }
   };
 
