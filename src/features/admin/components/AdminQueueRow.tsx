@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { Card, Chip, StatusBadge } from '@/components/ui';
 import { type AdminQueueItem } from '@/features/admin/schemas';
@@ -29,71 +30,84 @@ function getUrgencyStyle(urgency: UrgencyLevel) {
   }
 }
 
-export function AdminQueueRow({ item, rank, onPress }: AdminQueueRowProps) {
+function AdminQueueRowInner({ item, rank, onPress }: AdminQueueRowProps) {
   const authorLabel = item.author_name?.trim() || 'Community Member';
   const snippet = item.body.length > 140 ? `${item.body.slice(0, 140).trimEnd()}...` : item.body;
   const urgencyStyle = item.urgency ? getUrgencyStyle(item.urgency) : null;
+  const [fadeOpacity] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    Animated.timing(fadeOpacity, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [fadeOpacity]);
 
   return (
-    <Card
-      onPress={onPress}
-      accessibilityLabel={`Rank ${rank}, ${CATEGORY_META[item.category].label} report with score ${item.score}`}
-      style={styles.card}
-    >
-      <View style={styles.topRow}>
-        <View style={styles.rankScoreRow}>
-          <View style={styles.rankBadge}>
-            <Text style={styles.rankText}>#{rank}</Text>
+    <Animated.View style={{ opacity: fadeOpacity }}>
+      <Card
+        onPress={onPress}
+        accessibilityLabel={`Rank ${rank}, ${CATEGORY_META[item.category].label} report with score ${item.score}`}
+        style={styles.card}
+      >
+        <View style={styles.topRow}>
+          <View style={styles.rankScoreRow}>
+            <View style={styles.rankBadge}>
+              <Text style={styles.rankText}>#{rank}</Text>
+            </View>
+            <View style={styles.scorePill}>
+              <Ionicons
+                name="arrow-up"
+                size={14}
+                color={colors.primary}
+                accessibilityElementsHidden
+              />
+              <Text style={styles.scoreText}>{item.score}</Text>
+            </View>
+            <Text style={styles.timestamp}>{timeAgo(item.created_at)}</Text>
           </View>
-          <View style={styles.scorePill}>
-            <Ionicons
-              name="arrow-up"
-              size={14}
-              color={colors.primary}
-              accessibilityElementsHidden
-            />
-            <Text style={styles.scoreText}>{item.score}</Text>
-          </View>
-          <Text style={styles.timestamp}>{timeAgo(item.created_at)}</Text>
+          <StatusBadge status={item.status} />
         </View>
-        <StatusBadge status={item.status} />
-      </View>
 
-      <View style={styles.contentRow}>
-        <Text style={styles.snippet} numberOfLines={3}>
-          {snippet}
-        </Text>
-        {item.photo_path ? (
-          <View style={styles.thumbWrap}>
-            <PostPhoto path={item.photo_path} aspectRatio={1} />
-          </View>
-        ) : null}
-      </View>
+        <View style={styles.contentRow}>
+          <Text style={styles.snippet} numberOfLines={3}>
+            {snippet}
+          </Text>
+          {item.photo_path ? (
+            <View style={styles.thumbWrap}>
+              <PostPhoto path={item.photo_path} aspectRatio={1} />
+            </View>
+          ) : null}
+        </View>
 
-      <View style={styles.metaRow}>
-        <Chip label={CATEGORY_META[item.category].label} category={item.category} />
-        {urgencyStyle ? (
-          <View style={[styles.urgencyBadge, { backgroundColor: urgencyStyle.bg }]}>
-            <Text style={[styles.urgencyText, { color: urgencyStyle.text }]}>
-              {urgencyStyle.label} urgency
-            </Text>
-          </View>
-        ) : null}
-      </View>
+        <View style={styles.metaRow}>
+          <Chip label={CATEGORY_META[item.category].label} category={item.category} />
+          {urgencyStyle ? (
+            <View style={[styles.urgencyBadge, { backgroundColor: urgencyStyle.bg }]}>
+              <Text style={[styles.urgencyText, { color: urgencyStyle.text }]}>
+                {urgencyStyle.label} urgency
+              </Text>
+            </View>
+          ) : null}
+        </View>
 
-      <View style={styles.authorRow}>
-        <Text style={styles.authorText} numberOfLines={1}>
-          By: {authorLabel}
-        </Text>
-        {item.is_anonymous ? (
-          <View style={styles.anonBadge}>
-            <Text style={styles.anonBadgeText}>Anonymous to members</Text>
-          </View>
-        ) : null}
-      </View>
-    </Card>
+        <View style={styles.authorRow}>
+          <Text style={styles.authorText} numberOfLines={1}>
+            By: {authorLabel}
+          </Text>
+          {item.is_anonymous ? (
+            <View style={styles.anonBadge}>
+              <Text style={styles.anonBadgeText}>Anonymous to members</Text>
+            </View>
+          ) : null}
+        </View>
+      </Card>
+    </Animated.View>
   );
 }
+
+export const AdminQueueRow = memo(AdminQueueRowInner);
 
 const styles = StyleSheet.create({
   card: {

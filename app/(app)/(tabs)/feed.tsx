@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, OfflineHint, Skeleton } from '@/components/ui';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
@@ -15,6 +15,10 @@ import { normalizeMyVote } from '@/features/votes/applyVote';
 import { SortToggle, type FeedSort } from '@/features/votes/components/SortToggle';
 import { useVote } from '@/features/votes/hooks';
 import { colors, radii, spacing, typography, type CategoryKey } from '@/theme';
+
+function FeedSeparator() {
+  return <View style={styles.separator} />;
+}
 
 function FeedSkeletonList() {
   return (
@@ -59,15 +63,41 @@ function CommunityFeed({ communityId }: { communityId: string }) {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   };
 
-  const handleOpenPost = (post: PostItem) => {
-    router.push({ pathname: '/(app)/post/[id]', params: { id: post.id } });
-  };
+  const handleOpenPost = useCallback(
+    (post: PostItem) => {
+      router.push({ pathname: '/(app)/post/[id]', params: { id: post.id } });
+    },
+    [router],
+  );
 
-  const handleEndReached = () => {
+  const keyExtractor = useCallback((item: PostItem) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: PostItem }) => (
+      <PostCard
+        post={item}
+        isVoting={isVoting(item.id)}
+        onPress={() => handleOpenPost(item)}
+        onVote={(direction) =>
+          vote(item.id, direction, {
+            score: item.score,
+            myVote: normalizeMyVote(item.my_vote),
+          })
+        }
+      />
+    ),
+    [handleOpenPost, isVoting, vote],
+  );
+
+  const handleRefresh = useCallback(() => {
+    void feedQuery.refetch();
+  }, [feedQuery]);
+
+  const handleEndReached = useCallback(() => {
     if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
       void feedQuery.fetchNextPage();
     }
-  };
+  }, [feedQuery]);
 
   const renderEmpty = () => {
     if (feedQuery.isLoading) {
@@ -130,27 +160,15 @@ function CommunityFeed({ communityId }: { communityId: string }) {
       <FlatList
         ref={listRef}
         data={posts}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <PostCard
-            post={item}
-            isVoting={isVoting(item.id)}
-            onPress={() => handleOpenPost(item)}
-            onVote={(direction) =>
-              vote(item.id, direction, {
-                score: item.score,
-                myVote: normalizeMyVote(item.my_vote),
-              })
-            }
-          />
-        )}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.statsHeader}>
             <StatsBanner communityId={communityId} />
           </View>
         }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={FeedSeparator}
         ListEmptyComponent={renderEmpty}
         ListFooterComponent={
           feedQuery.isFetchingNextPage ? (
@@ -162,8 +180,17 @@ function CommunityFeed({ communityId }: { communityId: string }) {
             </View>
           ) : undefined
         }
-        refreshing={feedQuery.isRefetching && !feedQuery.isFetchingNextPage}
-        onRefresh={() => void feedQuery.refetch()}
+        refreshControl={
+          <RefreshControl
+            refreshing={feedQuery.isRefetching && !feedQuery.isFetchingNextPage}
+            onRefresh={handleRefresh}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+          />
+        }
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.4}
         showsVerticalScrollIndicator={false}

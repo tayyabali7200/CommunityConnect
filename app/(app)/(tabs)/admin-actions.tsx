@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, OfflineHint, Skeleton } from '@/components/ui';
 import { AdminQueueRow } from '@/features/admin/components/AdminQueueRow';
@@ -17,6 +17,10 @@ import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvid
 import { NoCommunityEmptyState } from '@/features/communities/components/NoCommunityEmptyState';
 import { StatsBanner } from '@/features/posts/components/StatsBanner';
 import { colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
+
+function ListSeparator() {
+  return <View style={styles.separator} />;
+}
 
 function LoadingSkeleton() {
   return (
@@ -58,9 +62,25 @@ function AdminDashboard({ communityId }: { communityId: string }) {
     [queueQuery.data],
   );
 
-  const handleOpen = (item: AdminQueueItem) => {
-    router.push({ pathname: '/(app)/admin/post/[id]', params: { id: item.id } });
-  };
+  const handleOpen = useCallback(
+    (item: AdminQueueItem) => {
+      router.push({ pathname: '/(app)/admin/post/[id]', params: { id: item.id } });
+    },
+    [router],
+  );
+
+  const keyExtractor = useCallback((item: AdminQueueItem) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item, index }: { item: AdminQueueItem; index: number }) => (
+      <AdminQueueRow item={item} rank={index + 1} onPress={() => handleOpen(item)} />
+    ),
+    [handleOpen],
+  );
+
+  const handleRefresh = useCallback(() => {
+    void queueQuery.refetch();
+  }, [queueQuery]);
 
   const renderEmpty = () => {
     if (queueQuery.isLoading) {
@@ -134,12 +154,10 @@ function AdminDashboard({ communityId }: { communityId: string }) {
 
       <FlatList
         data={items}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item, index }) => (
-          <AdminQueueRow item={item} rank={index + 1} onPress={() => handleOpen(item)} />
-        )}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={ListSeparator}
         ListEmptyComponent={renderEmpty}
         ListFooterComponent={
           queueQuery.isFetchingNextPage ? (
@@ -151,8 +169,17 @@ function AdminDashboard({ communityId }: { communityId: string }) {
             </View>
           ) : undefined
         }
-        refreshing={queueQuery.isRefetching && !queueQuery.isFetchingNextPage}
-        onRefresh={() => void queueQuery.refetch()}
+        refreshControl={
+          <RefreshControl
+            refreshing={queueQuery.isRefetching && !queueQuery.isFetchingNextPage}
+            onRefresh={handleRefresh}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+          />
+        }
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         onEndReached={() => {
           if (queueQuery.hasNextPage && !queueQuery.isFetchingNextPage) {
             void queueQuery.fetchNextPage();
@@ -184,9 +211,25 @@ function MemberUpdatesFeed({ communityId }: { communityId: string }) {
     [updatesQuery.data],
   );
 
-  const handleOpen = (item: CommunityUpdateItem) => {
-    router.push({ pathname: '/(app)/post/[id]', params: { id: item.post_id } });
-  };
+  const handleOpen = useCallback(
+    (item: CommunityUpdateItem) => {
+      router.push({ pathname: '/(app)/post/[id]', params: { id: item.post_id } });
+    },
+    [router],
+  );
+
+  const keyExtractor = useCallback((item: CommunityUpdateItem) => item.update_id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: CommunityUpdateItem }) => (
+      <UpdateFeedCard item={item} onPress={() => handleOpen(item)} />
+    ),
+    [handleOpen],
+  );
+
+  const handleRefresh = useCallback(() => {
+    void updatesQuery.refetch();
+  }, [updatesQuery]);
 
   const renderEmpty = () => {
     if (updatesQuery.isLoading) {
@@ -226,10 +269,10 @@ function MemberUpdatesFeed({ communityId }: { communityId: string }) {
 
       <FlatList
         data={items}
-        keyExtractor={(item) => item.update_id}
-        renderItem={({ item }) => <UpdateFeedCard item={item} onPress={() => handleOpen(item)} />}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={ListSeparator}
         ListEmptyComponent={renderEmpty}
         ListFooterComponent={
           updatesQuery.isFetchingNextPage ? (
@@ -241,8 +284,17 @@ function MemberUpdatesFeed({ communityId }: { communityId: string }) {
             </View>
           ) : undefined
         }
-        refreshing={updatesQuery.isRefetching && !updatesQuery.isFetchingNextPage}
-        onRefresh={() => void updatesQuery.refetch()}
+        refreshControl={
+          <RefreshControl
+            refreshing={updatesQuery.isRefetching && !updatesQuery.isFetchingNextPage}
+            onRefresh={handleRefresh}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+          />
+        }
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         onEndReached={() => {
           if (updatesQuery.hasNextPage && !updatesQuery.isFetchingNextPage) {
             void updatesQuery.fetchNextPage();

@@ -1,4 +1,13 @@
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import {
   CATEGORY_META,
@@ -33,6 +42,16 @@ export function Chip({
   const activeBg = categoryColor ? categoryColor.tint : colors.primaryTint;
   const activeBorder = categoryColor ? categoryColor.solid : colors.primary;
   const activeText = categoryColor ? categoryColor.solid : colors.primary;
+  const [pressScale] = useState(() => new Animated.Value(1));
+
+  const animateScale = (toValue: number) => {
+    Animated.spring(pressScale, {
+      toValue,
+      speed: 50,
+      bounciness: 4,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const pillContent = (
     <View
@@ -73,16 +92,20 @@ export function Chip({
   }
 
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ selected }}
-      style={({ pressed }) => [styles.touchWrapper, pressed && styles.pressed, style]}
-    >
-      {pillContent}
-    </Pressable>
+    <Animated.View style={{ transform: [{ scale: pressScale }] }}>
+      <Pressable
+        testID={testID}
+        onPress={onPress}
+        onPressIn={() => animateScale(0.95)}
+        onPressOut={() => animateScale(1)}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ selected }}
+        style={({ pressed }) => [styles.touchWrapper, pressed && styles.pressed, style]}
+      >
+        {pillContent}
+      </Pressable>
+    </Animated.View>
   );
 }
 

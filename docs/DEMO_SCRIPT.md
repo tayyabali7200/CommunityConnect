@@ -1,0 +1,15 @@
+# Demo Script (6–8 Minutes)
+
+**Preparation:** Have two phones (or two accounts ready: **Admin A** and **Member B**), a community pre-seeded with `supabase/demo_seed.sql`, and good Wi-Fi/cellular.
+
+| Time | Step | Exact Taps | Talking Point | If Something Fails |
+| --- | --- | --- | --- | --- |
+| 0:00 | **Splash & entry** | Cold-start the app | Highlight the 2.6 s animated splash matching the native launch screen—no white flash. | Force-close and reopen if already running in background. |
+| 0:30 | **Login / session** | Sign in with pre-made **Member B** (or show already persisted session) | Mention Gmail + 6-digit email OTP verification and persisted AsyncStorage sessions. | If OTP email is slow, use the pre-verified account directly. |
+| 1:15 | **Community switcher & stats** | Tap the header community name → show `Switch community`, go back to **Feed** | Point out multi-community support, strict RLS isolation, and the live **Community Health Stats** banner. | If offline banner appears, check Wi-Fi and pull down to refresh. |
+| 2:00 | **Anonymous post + photo** | Tap **Create Post** → type issue (e.g., broken walkway light) → pick category → **Take photo** / **Choose from gallery** → toggle **Post anonymously** (read helper text) → **Submit report** | Explain separated `post_authors` table and EXIF-stripping client-side JPEG compression. | If camera permission is denied, choose an existing gallery photo instead. |
+| 3:15 | **Voting & sorting** | On **Feed**, upvote the new post → toggle **Top Voted** vs **Newest** → tap a category chip | Highlight instant optimistic updates backed by an atomic Postgres delta trigger and private `votes` table. | Pull down to refresh if score lags on slow network. |
+| 4:00 | **Admin queue & real identity** | Switch to **Admin A** → tap **Admin Actions** tab → tap the anonymous post | Show the queue ranked by votes, **"Anonymous to members"** badge, and the **Real Author** banner showing Member B's real name and Gmail. | Verify you're switched to the community where A is Admin. |
+| 5:00 | **Status update & Resolve + After photo** | Change status to **Resolved** → add short note → tap **Add After photo** → **Save update** → confirm **"This can't be undone."** | Explain the strict state machine, required rejection notes, and admin-only `/resolutions/` storage path. | If photo upload fails, resolve with a note only and show an existing resolved card. |
+| 6:00 | **Live notification & Before/After card** | Look at **Member B**'s phone: toast banner & red bell badge appear live → tap toast (or bell) → view **Before/After** card | Explain Postgres trigger on `post_updates` + Supabase Realtime WebSocket, deduplicating author+upvoter and leaking zero identity data. | Pull down on the Notifications inbox if Realtime dropped on weak Wi-Fi. |
+| 6:45 | **Health stats & Invite QR** | Show updated **StatsBanner** → on Admin A, tap **Invite** → show `COMM-XXXX` and QR code | Show instant copy/share, one-tap code regeneration (invalidates old code immediately), and QR scanning on the Join screen. | If QR lighting is poor, demonstrate typing the 4-character suffix instead. |
