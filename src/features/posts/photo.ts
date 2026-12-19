@@ -88,11 +88,7 @@ export async function prepareForUpload(uri: string): Promise<string> {
   }
 }
 
-/**
- * Prepares and uploads a JPEG post photo to the private post-photos bucket under
- * `<communityId>/posts/<uuid>.jpg`, enforcing a 5 MB max size after compression.
- */
-export async function uploadPostPhoto(communityId: string, uri: string): Promise<string> {
+async function uploadJpegAtPath(storagePath: string, uri: string): Promise<string> {
   const preparedUri = await prepareForUpload(uri);
 
   try {
@@ -105,8 +101,6 @@ export async function uploadPostPhoto(communityId: string, uri: string): Promise
         'Photo is still larger than 5 MB after compression. Try a different image.',
       );
     }
-
-    const storagePath = `${communityId}/posts/${generateUuidV4()}.jpg`;
 
     const { error } = await supabase.storage.from(POST_PHOTOS_BUCKET).upload(storagePath, buffer, {
       contentType: 'image/jpeg',
@@ -122,6 +116,24 @@ export async function uploadPostPhoto(communityId: string, uri: string): Promise
     if (error instanceof AppError) throw error;
     throw toAppError(error);
   }
+}
+
+/**
+ * Prepares and uploads a JPEG post photo to the private post-photos bucket under
+ * `<communityId>/posts/<uuid>.jpg`, enforcing a 5 MB max size after compression.
+ */
+export async function uploadPostPhoto(communityId: string, uri: string): Promise<string> {
+  const storagePath = `${communityId}/posts/${generateUuidV4()}.jpg`;
+  return uploadJpegAtPath(storagePath, uri);
+}
+
+/**
+ * Prepares and uploads a JPEG resolution photo (admin-only path) to the private
+ * post-photos bucket under `<communityId>/resolutions/<uuid>.jpg`.
+ */
+export async function uploadResolutionPhoto(communityId: string, uri: string): Promise<string> {
+  const storagePath = `${communityId}/resolutions/${generateUuidV4()}.jpg`;
+  return uploadJpegAtPath(storagePath, uri);
 }
 
 export async function removePostPhotoBestEffort(path: string): Promise<void> {
