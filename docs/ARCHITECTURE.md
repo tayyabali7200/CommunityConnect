@@ -1,0 +1,74 @@
+# Architecture Summary (Phase 2: Identity & Communities)
+
+All database schema changes live in numbered files under `supabase/migrations/` and are pushed to the hosted Supabase project via `npm run db:push`. Per-community isolation is enforced in Postgres via Row-Level Security (RLS) on every table.
+
+## Tables & Enums
+
+- **`member_role` (`admin`, `member`)** and **`member_status` (`pending`, `active`)**: enums defining each user's role and approval state inside a community.
+- **`profiles`**: 1-to-1 with `auth.users` (`id` primary key cascading on delete, `full_name`, `avatar_url`, `created_at`). Automatically populated on signup by the `handle_new_user()` trigger on `auth.users`.
+- **`communities`**: community metadata (`id`, `name` 3–60 chars, `description` <= 280 chars, `admin_id` referencing `profiles`, `created_at`).
+- **`memberships`**: join table keyed by `(community_id, user_id)` storing `role` and `status`. A partial unique index (`memberships_one_admin_per_community`) guarantees at most one `admin` per community.
+- **`community_invites`**: maps each community (`community_id` primary key) to its unique `COMM-XXXX` invite code (alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, excluding look-alike characters).
+
+## RPCs & Helper Functions
+
+All helper functions and RPCs are `SECURITY DEFINER` with `set search_path = ''`. RPCs require a non-null `auth.uid()` and are granted only to `authenticated` (revoked from `public` and `anon`):
+
+- **`is_active_member(cid)` / `is_community_admin(cid)`**: `STABLE` membership checks used in RLS policies without recursive policy evaluation.
+- **`create_community(p_name, p_description)`**: creates a community, inserts the caller's active `admin` membership, and generates a unique `COMM-XXXX` invite code (retrying on collision).
+- **`search_communities(p_query)`**: case-insensitive directory search returning `(id, name, description)` up to 20 rows for queries of at least 2 characters.
+- **`join_by_code(p_code)`**: normalizes the invite code, validates it, and idempotently grants an `active` `member` membership (upgrading a `pending` request if present).
+- **`request_to_join(p_community_id)`**: inserts a `pending` `member` request from the directory (idempotent if already `pending`; raises an error if already `active`).
+
+## RLS Rules (Plain English)
+
+- **`profiles`**: authenticated users can only read and update their own profile row.
+- **`communities`**: authenticated users can read a community only if they have a membership row in it (pending or active). Only the community's Admin can update `name` and `description`. Direct table inserts are disallowed; creation goes through `create_community`.
+- **`memberships`**: authenticated users can read their own membership rows, and Admins can read, approve/update, or remove any membership in communities they administer. Direct table inserts are disallowed; joins go through `join_by_code` or `request_to_join`.
+- **`community_invites`**: only the community's Admin can read the invite code; members and outsiders see zero rows.
+
+## Auth Flow (Phase 3)
+
+- **Error boundary**: `src/lib/errors.ts` defines `AppError` and `toAppError()`, mapping Supabase Auth and network failures to safe, non-leaky user messages without exposing raw server details, emails, or tokens.
+- **Validation & API layering**: `src/features/auth/schemas.ts` enforces Gmail-only (`@gmail.com`) normalized emails, strong passwords (8+ chars with a letter and a number), 2–60 char names, and 6-digit numeric OTPs. `src/features/auth/api.ts` is the only feature module calling `supabase.auth` (plus reading the caller's row in `profiles`); `src/features/auth/hooks.ts` exposes TanStack Query mutations and `useProfile`.
+- **Signup & OTP verification**: `signUp` registers with `full_name` in user metadata (triggering `handle_new_user()` in Postgres) and routes to `/(auth)/verify-otp`, where `verifySignupOtp` confirms the 6-digit email code and establishes the persisted session. Unconfirmed logins automatically resend the code and redirect to `verify-otp`.
+- **Password recovery**: `forgot-password` calls `requestPasswordReset` (always displaying the same neutral confirmation regardless of account existence) and routes to `/(auth)/reset-password`. Submitting verifies the recovery OTP (`PASSWORD_RECOVERY`, setting `isRecovering = true` so the auth guard keeps the user on `reset-password`), calls `updatePassword`, signs out (clearing `isRecovering` and the TanStack Query cache), and returns to `/(auth)/login`.
+- **Session persistence & route guards**: `SessionProvider` restores the persisted `AsyncStorage` session via `supabase.auth.getSession()` and subscribes to `onAuthStateChange` (clearing the TanStack Query cache on `SIGNED_OUT`). `app/_layout.tsx` waits for both `AnimatedSplash` and `isLoading` before routing to `/(app)/(tabs)/feed` or `/(auth)/login`, while `app/(app)/_layout.tsx` and `app/(auth)/_layout.tsx` enforce access guards with `<Redirect />`.
+
+## Posts, Anonymity & Photos (Phase 5)
+
+- **Separate author identity (`post_authors`)**: Because Postgres RLS filters rows rather than columns, `public.posts` has NO author or user column of any kind (`body` 10–500 chars, `category`, `photo_path`, `is_anonymous`, `status`, `urgency`, `score`, `created_at`, `resolved_at`). Author identity lives exclusively in `public.post_authors` (`post_id`, `author_id`), readable only by the author (`author_id = auth.uid()`) or that community's Admin (`is_community_admin`). Direct inserts, updates, and deletes are blocked on both tables.
+- **RPC-only feeds & anonymity guarantee**: Writes and reads go through `SECURITY DEFINER` RPCs (`set search_path = ''`, requiring `is_active_member`):
+  - `create_post`: atomically inserts into `posts` and `post_authors`, rejecting any `photo_path` that does not start with `<community_id>/posts/`.
+  - `get_feed` and `get_post`: return `author_name` only when `is_anonymous` is `false`; for anonymous posts `author_name` is always `NULL` for **every** caller (including the author and Admin; Admin identity lookup belongs in a separate later-phase RPC). `is_mine` is computed only for the caller. `my_vote` returns `null::smallint` until Phase 6. `get_feed` caps `p_limit` at 50.
+  - On the client, `getDisplayAuthor(post)` enforces `"Anonymous Member"` whenever `is_anonymous` is `true`, even if a name were ever supplied.
+- **Photo path convention & storage RLS**: Issue photos are stored in the private Supabase Storage bucket `post-photos` (`public = false`, JPEG only, 5 MB max) under `<community_id>/posts/<uuid>.jpg`. Before uploading, `src/features/posts/photo.ts` resizes images to at most 1280px on the longest side and re-encodes to JPEG at quality `0.7` via `expo-image-manipulator` with `exif: false` from the picker so EXIF/GPS metadata is stripped client-side. `storage.objects` INSERT/SELECT policies validate the path against a full UUID regex **before** casting the first segment to `uuid` and checking `is_active_member`, preventing malformed path cast errors and cross-community reads/writes. The app fetches 1-hour signed URLs (`createSignedUrls`), cached for ~50 minutes by `usePhotoUrl`.
+
+## Voting (Phase 6)
+
+- **Private votes (`votes`)**: `public.votes` (`post_id`, `user_id`, `value` in `(-1, 1)`, `created_at`, primary key `(post_id, user_id)`) has RLS enabled with a single `SELECT` policy (`user_id = (select auth.uid())`) and no direct `INSERT`, `UPDATE`, or `DELETE` policies for clients. No member or Admin can see who voted or how others voted.
+- **RPC-only writes (`cast_vote`)**: `cast_vote(p_post_id, p_value)` (`SECURITY DEFINER`, `set search_path = ''`, authenticated-only) accepts `-1`, `1`, or `0` (remove). If the post does not exist or the caller is not an active member of its community, it raises the same generic `"Post not found"` error so post existence is not leaked across communities.
+- **Trigger-maintained score (`apply_vote_delta`)**: An `AFTER INSERT OR UPDATE OR DELETE` trigger on `public.votes` atomically applies `score = score + delta` on `public.posts` (never recounting), ensuring `posts.score` always matches `SUM(votes.value)`.
+- **Feed & detail reads**: `get_feed` and `get_post` keep their exact Phase 5 signatures and anonymity rules (anonymous `author_name` remains `NULL` for everyone) and left-join the caller's own row in `votes` to populate `my_vote`.
+- **Optimistic UI & sorting**: `useVote(communityId)` optimistically updates every cached feed variant (`['feed', communityId, ...]`) and the post detail cache (`['post', postId]`), rolls back only the affected post on error, and reconciles with server-returned `{ score, my_vote }` without refetching whole feeds. `SortToggle` switches between `'new'` (default `"Newest"`) and `'top'` (`"Top Voted"`), combining with category filters and scrolling back to the top.
+
+## Admin Workflow and Status Rules (Phase 7)
+
+- **Official updates table (`post_updates`)**: Stores `post_id`, `community_id`, `admin_id`, `new_status`, `note` (<= 500 chars), optional `resolution_photo_path`, and `created_at`. Active members can `SELECT` rows for their community; direct client writes are revoked.
+- **Status transition state machine (`admin_update_post`)**:
+  - `pending` → `under_review` | `in_progress` | `resolved` | `rejected`
+  - `under_review` → `in_progress` | `resolved` | `rejected`
+  - `in_progress` → `resolved` | `rejected`
+  - `resolved` and `rejected` are final (no further updates).
+  - Note-only or urgency-only updates are allowed on non-final posts; no-op calls are rejected. Urgency-only changes update `posts.urgency` and return `NULL` without creating a `post_updates` row.
+  - Rejections require a non-empty note. Resolution photos are optional, allowed only when setting `resolved`, and must match `<community_id>/resolutions/<uuid>.jpg`.
+- **Resolution photos**: Stored in the private `post-photos` bucket. Only the community Admin can `INSERT` under `<community_id>/resolutions/`; `post_photos_select_active_member` was updated in `0005` so active members can read both `/posts/` and `/resolutions/` inside their own community folder (always regex-checked before casting the first segment to `uuid`).
+- **Member-facing updates**: `get_post_updates` (oldest first) powers the post detail `UpdateTimeline`, and `get_community_updates` (newest first, capped at 50, with 140-char `post_snippet`) powers the member `"Admin Actions & Updates"` tab with `BeforeAfterCard`.
+
+## What Admins Can See
+
+- **Admin-only identity RPCs (`get_admin_queue` and `get_admin_post`)**: Verify `is_community_admin` inside the `SECURITY DEFINER` function (raising `"Not allowed"` for non-admins or missing posts) and return real `author_id`, `author_name` (`profiles.full_name`), and `author_email` (`auth.users.email`), including on anonymous posts.
+- **Member anonymity remains intact**: No author identity is ever added to `posts`, `get_feed`, `get_post`, `get_post_updates`, or `get_community_updates`. Members continue to see `"Anonymous Member"` and `author_name = NULL` on anonymous posts.
+
+
+

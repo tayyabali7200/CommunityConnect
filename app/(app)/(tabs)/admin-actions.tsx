@@ -1,0 +1,278 @@
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+
+import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
+import { AdminQueueRow } from '@/features/admin/components/AdminQueueRow';
+import { QueueFilterBar } from '@/features/admin/components/QueueFilterBar';
+import { UpdateFeedCard } from '@/features/admin/components/UpdateFeedCard';
+import { useAdminQueue, useCommunityUpdates } from '@/features/admin/hooks';
+import {
+  type AdminQueueItem,
+  type CommunityUpdateItem,
+  type QueueFilter,
+} from '@/features/admin/schemas';
+import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
+import { NoCommunityEmptyState } from '@/features/communities/components/NoCommunityEmptyState';
+import { colors, spacing, typography } from '@/theme';
+
+function LoadingSkeleton() {
+  return (
+    <View style={styles.skeletonList}>
+      {[0, 1, 2].map((idx) => (
+        <Card key={idx} style={styles.skeletonCard}>
+          <Skeleton width="40%" height={18} />
+          <Skeleton width="92%" height={16} />
+          <Skeleton width="65%" height={16} />
+        </Card>
+      ))}
+    </View>
+  );
+}
+
+function AdminDashboard({ communityId }: { communityId: string }) {
+  const router = useRouter();
+  const [filter, setFilter] = useState<QueueFilter>('open');
+  const queueQuery = useAdminQueue(communityId, filter);
+
+  const items = useMemo(
+    () => queueQuery.data?.pages.flatMap((page) => page) ?? [],
+    [queueQuery.data],
+  );
+
+  const handleOpen = (item: AdminQueueItem) => {
+    router.push({ pathname: '/(app)/admin/post/[id]', params: { id: item.id } });
+  };
+
+  const renderEmpty = () => {
+    if (queueQuery.isLoading) {
+      return <LoadingSkeleton />;
+    }
+
+    if (queueQuery.isError) {
+      return (
+        <Card style={styles.errorCard}>
+          <Text style={styles.errorTitle}>Could not load admin queue</Text>
+          <Text style={styles.errorMessage}>{queueQuery.error.userMessage}</Text>
+          <Button title="Retry" variant="secondary" onPress={() => void queueQuery.refetch()} />
+        </Card>
+      );
+    }
+
+    return (
+      <Card>
+        <EmptyState
+          icon="checkmark-done-outline"
+          title="Queue is clear"
+          message="No reports match this filter right now."
+        />
+      </Card>
+    );
+  };
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.headerBlock}>
+        <Text style={styles.headerTitle}>Admin Dashboard</Text>
+        <Text style={styles.headerSubtitle}>Ranked by community votes</Text>
+      </View>
+
+      <View style={styles.filterBarWrap}>
+        <QueueFilterBar selected={filter} onSelect={setFilter} />
+      </View>
+
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item, index }) => (
+          <AdminQueueRow item={item} rank={index + 1} onPress={() => handleOpen(item)} />
+        )}
+        contentContainerStyle={styles.listContent}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListEmptyComponent={renderEmpty}
+        ListFooterComponent={
+          queueQuery.isFetchingNextPage ? (
+            <View style={styles.footerLoader}>
+              <Card style={styles.skeletonCard}>
+                <Skeleton width="45%" height={16} />
+                <Skeleton width="80%" height={14} />
+              </Card>
+            </View>
+          ) : undefined
+        }
+        refreshing={queueQuery.isRefetching && !queueQuery.isFetchingNextPage}
+        onRefresh={() => void queueQuery.refetch()}
+        onEndReached={() => {
+          if (queueQuery.hasNextPage && !queueQuery.isFetchingNextPage) {
+            void queueQuery.fetchNextPage();
+          }
+        }}
+        onEndReachedThreshold={0.4}
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
+  );
+}
+
+function MemberUpdatesFeed({ communityId }: { communityId: string }) {
+  const router = useRouter();
+  const updatesQuery = useCommunityUpdates(communityId);
+
+  const items = useMemo(
+    () => updatesQuery.data?.pages.flatMap((page) => page) ?? [],
+    [updatesQuery.data],
+  );
+
+  const handleOpen = (item: CommunityUpdateItem) => {
+    router.push({ pathname: '/(app)/post/[id]', params: { id: item.post_id } });
+  };
+
+  const renderEmpty = () => {
+    if (updatesQuery.isLoading) {
+      return <LoadingSkeleton />;
+    }
+
+    if (updatesQuery.isError) {
+      return (
+        <Card style={styles.errorCard}>
+          <Text style={styles.errorTitle}>Could not load updates</Text>
+          <Text style={styles.errorMessage}>{updatesQuery.error.userMessage}</Text>
+          <Button title="Retry" variant="secondary" onPress={() => void updatesQuery.refetch()} />
+        </Card>
+      );
+    }
+
+    return (
+      <Card>
+        <EmptyState
+          icon="megaphone-outline"
+          title="No updates yet"
+          message="No official updates yet."
+        />
+      </Card>
+    );
+  };
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.headerBlock}>
+        <Text style={styles.headerTitle}>Admin Actions & Updates</Text>
+        <Text style={styles.headerSubtitle}>Latest status changes and resolutions</Text>
+      </View>
+
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.update_id}
+        renderItem={({ item }) => <UpdateFeedCard item={item} onPress={() => handleOpen(item)} />}
+        contentContainerStyle={styles.listContent}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListEmptyComponent={renderEmpty}
+        ListFooterComponent={
+          updatesQuery.isFetchingNextPage ? (
+            <View style={styles.footerLoader}>
+              <Card style={styles.skeletonCard}>
+                <Skeleton width="45%" height={16} />
+                <Skeleton width="80%" height={14} />
+              </Card>
+            </View>
+          ) : undefined
+        }
+        refreshing={updatesQuery.isRefetching && !updatesQuery.isFetchingNextPage}
+        onRefresh={() => void updatesQuery.refetch()}
+        onEndReached={() => {
+          if (updatesQuery.hasNextPage && !updatesQuery.isFetchingNextPage) {
+            void updatesQuery.fetchNextPage();
+          }
+        }}
+        onEndReachedThreshold={0.4}
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
+  );
+}
+
+export default function AdminActionsScreen() {
+  const { activeCommunity, isAdmin, isLoading } = useActiveCommunity();
+
+  if (isLoading) {
+    return (
+      <View style={styles.screen}>
+        <View style={styles.loadingWrap}>
+          <LoadingSkeleton />
+        </View>
+      </View>
+    );
+  }
+
+  if (!activeCommunity) {
+    return <NoCommunityEmptyState />;
+  }
+
+  if (isAdmin) {
+    return <AdminDashboard key={`admin-${activeCommunity.id}`} communityId={activeCommunity.id} />;
+  }
+
+  return (
+    <MemberUpdatesFeed key={`member-${activeCommunity.id}`} communityId={activeCommunity.id} />
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  loadingWrap: {
+    padding: spacing.base,
+  },
+  headerBlock: {
+    paddingHorizontal: spacing.base,
+    paddingTop: spacing.base,
+    paddingBottom: spacing.xs,
+    gap: 2,
+  },
+  headerTitle: {
+    ...typography.variants.title,
+    color: colors.textPrimary,
+  },
+  headerSubtitle: {
+    ...typography.variants.caption,
+    color: colors.textSecondary,
+  },
+  filterBarWrap: {
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  listContent: {
+    padding: spacing.base,
+    paddingBottom: spacing.xxl,
+    flexGrow: 1,
+  },
+  separator: {
+    height: spacing.md,
+  },
+  skeletonList: {
+    gap: spacing.md,
+  },
+  skeletonCard: {
+    gap: spacing.sm,
+  },
+  footerLoader: {
+    marginTop: spacing.md,
+  },
+  errorCard: {
+    gap: spacing.md,
+    alignItems: 'center',
+  },
+  errorTitle: {
+    ...typography.variants.heading,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  errorMessage: {
+    ...typography.variants.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+});
