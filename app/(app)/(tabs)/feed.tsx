@@ -7,6 +7,7 @@ import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvid
 import { NoCommunityEmptyState } from '@/features/communities/components/NoCommunityEmptyState';
 import { CategoryFilterBar } from '@/features/posts/components/CategoryFilterBar';
 import { PostCard } from '@/features/posts/components/PostCard';
+import { StatsBanner } from '@/features/posts/components/StatsBanner';
 import { useFeed } from '@/features/posts/hooks';
 import { type PostItem } from '@/features/posts/schemas';
 import { normalizeMyVote } from '@/features/votes/applyVote';
@@ -125,6 +126,11 @@ function CommunityFeed({ communityId }: { communityId: string }) {
           />
         )}
         contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View style={styles.statsHeader}>
+            <StatsBanner communityId={communityId} />
+          </View>
+        }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={renderEmpty}
         ListFooterComponent={
@@ -200,6 +206,9 @@ const styles = StyleSheet.create({
     padding: spacing.base,
     paddingBottom: spacing.xxl,
     flexGrow: 1,
+  },
+  statsHeader: {
+    marginBottom: spacing.md,
   },
   separator: {
     height: spacing.md,

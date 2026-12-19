@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
 import { AdminQueueRow } from '@/features/admin/components/AdminQueueRow';
 import { QueueFilterBar } from '@/features/admin/components/QueueFilterBar';
 import { UpdateFeedCard } from '@/features/admin/components/UpdateFeedCard';
-import { useAdminQueue, useCommunityUpdates } from '@/features/admin/hooks';
+import { useAdminQueue, useCommunityUpdates, useMembers } from '@/features/admin/hooks';
 import {
   type AdminQueueItem,
   type CommunityUpdateItem,
@@ -14,7 +14,8 @@ import {
 } from '@/features/admin/schemas';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
 import { NoCommunityEmptyState } from '@/features/communities/components/NoCommunityEmptyState';
-import { colors, spacing, typography } from '@/theme';
+import { StatsBanner } from '@/features/posts/components/StatsBanner';
+import { colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
 
 function LoadingSkeleton() {
   return (
@@ -34,6 +35,12 @@ function AdminDashboard({ communityId }: { communityId: string }) {
   const router = useRouter();
   const [filter, setFilter] = useState<QueueFilter>('open');
   const queueQuery = useAdminQueue(communityId, filter);
+  const membersQuery = useMembers(communityId);
+
+  const pendingCount = useMemo(
+    () => (membersQuery.data ?? []).filter((m) => m.status === 'pending').length,
+    [membersQuery.data],
+  );
 
   const items = useMemo(
     () => queueQuery.data?.pages.flatMap((page) => page) ?? [],
@@ -75,6 +82,36 @@ function AdminDashboard({ communityId }: { communityId: string }) {
       <View style={styles.headerBlock}>
         <Text style={styles.headerTitle}>Admin Dashboard</Text>
         <Text style={styles.headerSubtitle}>Ranked by community votes</Text>
+      </View>
+
+      <View style={styles.quickActionsRow}>
+        <Pressable
+          onPress={() => router.push('/(app)/admin/members')}
+          accessibilityRole="button"
+          accessibilityLabel={
+            pendingCount > 0 ? `Members, ${pendingCount} pending requests` : 'Members'
+          }
+          style={({ pressed }) => [styles.quickActionButton, pressed && styles.quickActionPressed]}
+        >
+          <Text style={styles.quickActionText}>Members</Text>
+          {pendingCount > 0 ? (
+            <View style={styles.pendingBadge}>
+              <Text style={styles.pendingBadgeText}>{pendingCount}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+        <Pressable
+          onPress={() => router.push('/(app)/admin/invite')}
+          accessibilityRole="button"
+          accessibilityLabel="Invite members"
+          style={({ pressed }) => [styles.quickActionButton, pressed && styles.quickActionPressed]}
+        >
+          <Text style={styles.quickActionText}>Invite</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.statsWrap}>
+        <StatsBanner communityId={communityId} />
       </View>
 
       <View style={styles.filterBarWrap}>
@@ -238,6 +275,53 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     ...typography.variants.caption,
     color: colors.textSecondary,
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.base,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
+  },
+  quickActionButton: {
+    flex: 1,
+    minHeight: TOUCH_TARGET_MIN,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+  },
+  quickActionPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  quickActionText: {
+    ...typography.variants.body,
+    fontWeight: typography.weights.semibold,
+    color: colors.primary,
+  },
+  pendingBadge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: radii.full,
+    backgroundColor: colors.status.pending.solid,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  pendingBadgeText: {
+    ...typography.variants.caption,
+    fontWeight: typography.weights.bold,
+    color: colors.onPrimary,
+  },
+  statsWrap: {
+    paddingHorizontal: spacing.base,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   filterBarWrap: {
     paddingVertical: spacing.xs,

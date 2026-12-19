@@ -73,3 +73,23 @@ export interface CommunityUpdateItem {
   post_category: CategoryKey;
   post_photo_path: string | null;
 }
+
+export interface MemberItem {
+  user_id: string;
+  full_name: string | null;
+  email: string | null;
+  role: 'admin' | 'member';
+  status: 'pending' | 'active';
+  created_at: string;
+}
+
+export interface CommunityStats {
+  total_issues: number;
+  resolved_count: number;
+  resolved_percent: number;
+  avg_resolution_hours: number | null;
+}
+
+export interface DeletePostResult {
+  storageWarning: boolean;
+}

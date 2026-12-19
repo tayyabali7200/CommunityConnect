@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,12 +15,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, EmptyState, Skeleton, StatusBadge } from '@/components/ui';
 import { AdminPostActions } from '@/features/admin/components/AdminPostActions';
+import { DeletePostButton } from '@/features/admin/components/DeletePostButton';
 import { RealAuthorBanner } from '@/features/admin/components/RealAuthorBanner';
 import { UpdateTimeline } from '@/features/admin/components/UpdateTimeline';
-import { useAdminPost, useAdminUpdatePost, usePostUpdates } from '@/features/admin/hooks';
+import {
+  useAdminPost,
+  useAdminUpdatePost,
+  useDeletePost,
+  usePostUpdates,
+} from '@/features/admin/hooks';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
 import { BeforeAfterCard } from '@/features/posts/components/BeforeAfterCard';
 import { PostPhoto } from '@/features/posts/components/PostPhoto';
+import { AppError } from '@/lib/errors';
 import { CATEGORY_META, colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
 import { timeAgo } from '@/utils/timeAgo';
 
@@ -34,6 +42,7 @@ export default function AdminPostDetailScreen() {
   const postQuery = useAdminPost(postId, canAccess);
   const updatesQuery = usePostUpdates(canAccess ? postId : null);
   const updateMutation = useAdminUpdatePost();
+  const deleteMutation = useDeletePost(activeCommunity?.id ?? null);
 
   if (communityLoading) {
     return (
@@ -183,6 +192,29 @@ export default function AdminPostDetailScreen() {
             <UpdateTimeline updates={updates} />
           )}
         </Card>
+
+        <DeletePostButton
+          isDeleting={deleteMutation.isPending}
+          onConfirmDelete={async () => {
+            try {
+              const result = await deleteMutation.mutateAsync({ postId: post.id });
+              if (result.storageWarning) {
+                Alert.alert(
+                  'Post deleted',
+                  'The post was deleted, but some photo files could not be removed from storage.',
+                );
+              }
+              router.back();
+            } catch (error) {
+              Alert.alert(
+                'Could not delete post',
+                error instanceof AppError
+                  ? error.userMessage
+                  : 'Something went wrong. Please try again.',
+              );
+            }
+          }}
+        />
       </View>
     );
   };

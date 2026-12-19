@@ -118,6 +118,25 @@ export function toAppError(error: unknown): AppError {
     return new AppError('INVALID_FILTER', 'Could not load that filter. Please try again.');
   }
 
+  if (message.includes('only pending requests can be approved')) {
+    return new AppError('ALREADY_APPROVED', 'This member is already active.');
+  }
+
+  if (
+    message.includes('cannot remove yourself') ||
+    message.includes('cannot remove the community admin')
+  ) {
+    return new AppError('CANNOT_REMOVE_ADMIN', 'The community Admin cannot be removed.');
+  }
+
+  if (message.includes('membership not found')) {
+    return new AppError('MEMBERSHIP_NOT_FOUND', 'That member is no longer in this community.');
+  }
+
+  if (message.includes('could not generate a unique invite code')) {
+    return new AppError('INVITE_REGEN_FAILED', 'Could not generate a new code. Please try again.');
+  }
+
   if (message.includes('invalid photo path')) {
     return new AppError('INVALID_PHOTO_PATH', 'The attached photo could not be saved.');
   }

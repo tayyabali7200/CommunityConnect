@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
 import { AuthField } from '@/features/auth/components/AuthField';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
+import { QrScannerModal } from '@/features/communities/components/QrScannerModal';
 import {
   useJoinByCode,
   useRequestToJoin,
@@ -25,6 +26,7 @@ export default function JoinCommunityScreen() {
   const [codeError, setCodeError] = useState<string | undefined>(undefined);
   const [codeSuccessId, setCodeSuccessId] = useState<string | null>(null);
   const [codeBannerError, setCodeBannerError] = useState<string | null>(null);
+  const [scannerVisible, setScannerVisible] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [requestError, setRequestError] = useState<string | null>(null);
@@ -50,6 +52,23 @@ export default function JoinCommunityScreen() {
     setCodeSuccessId(null);
   };
 
+  const submitNormalizedCode = async (normalizedCode: string) => {
+    setCodeBannerError(null);
+    setCodeSuccessId(null);
+    setCodeError(undefined);
+    setCodeInput(normalizedCode);
+
+    try {
+      const communityId = await joinByCode.mutateAsync({ code: normalizedCode });
+      setActiveCommunityId(communityId);
+      setCodeSuccessId(communityId);
+    } catch (err) {
+      setCodeBannerError(
+        err instanceof AppError ? err.userMessage : 'Something went wrong. Please try again.',
+      );
+    }
+  };
+
   const handleJoinByCode = async () => {
     setCodeBannerError(null);
     setCodeSuccessId(null);
@@ -60,18 +79,13 @@ export default function JoinCommunityScreen() {
       return;
     }
 
-    setCodeError(undefined);
-    setCodeInput(parsed.data.code);
+    await submitNormalizedCode(parsed.data.code);
+  };
 
-    try {
-      const communityId = await joinByCode.mutateAsync({ code: parsed.data.code });
-      setActiveCommunityId(communityId);
-      setCodeSuccessId(communityId);
-    } catch (err) {
-      setCodeBannerError(
-        err instanceof AppError ? err.userMessage : 'Something went wrong. Please try again.',
-      );
-    }
+  const handleQrScanned = (code: string) => {
+    if (joinByCode.isPending) return;
+    setScannerVisible(false);
+    void submitNormalizedCode(code);
   };
 
   const handleRequestToJoin = async (communityId: string) => {
@@ -150,6 +164,13 @@ export default function JoinCommunityScreen() {
               disabled={joinByCode.isPending}
             />
 
+            <Button
+              title="Scan QR"
+              variant="secondary"
+              disabled={joinByCode.isPending}
+              onPress={() => setScannerVisible(true)}
+            />
+
             {codeSuccessId ? (
               <Button
                 title="Go to community"
@@ -226,6 +247,13 @@ export default function JoinCommunityScreen() {
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <QrScannerModal
+        visible={scannerVisible}
+        isJoining={joinByCode.isPending}
+        onClose={() => setScannerVisible(false)}
+        onCodeScanned={handleQrScanned}
+      />
     </SafeAreaView>
   );
 }
