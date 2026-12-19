@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
@@ -9,7 +9,10 @@ import { CategoryFilterBar } from '@/features/posts/components/CategoryFilterBar
 import { PostCard } from '@/features/posts/components/PostCard';
 import { useFeed } from '@/features/posts/hooks';
 import { type PostItem } from '@/features/posts/schemas';
-import { colors, spacing, typography, type CategoryKey } from '@/theme';
+import { normalizeMyVote } from '@/features/votes/applyVote';
+import { SortToggle, type FeedSort } from '@/features/votes/components/SortToggle';
+import { useVote } from '@/features/votes/hooks';
+import { colors, radii, spacing, typography, type CategoryKey } from '@/theme';
 
 function FeedSkeletonList() {
   return (
@@ -28,13 +31,21 @@ function FeedSkeletonList() {
 
 function CommunityFeed({ communityId }: { communityId: string }) {
   const router = useRouter();
+  const listRef = useRef<FlatList<PostItem>>(null);
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey | null>(null);
-  const feedQuery = useFeed(communityId, selectedCategory);
+  const [sort, setSort] = useState<FeedSort>('new');
+  const feedQuery = useFeed(communityId, selectedCategory, sort);
+  const { vote, isVoting, errorMessage: voteError, clearError } = useVote(communityId);
 
   const posts = useMemo(
     () => feedQuery.data?.pages.flatMap((page) => page) ?? [],
     [feedQuery.data],
   );
+
+  const handleSortChange = (next: FeedSort) => {
+    setSort(next);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  };
 
   const handleOpenPost = (post: PostItem) => {
     router.push({ pathname: '/(app)/post/[id]', params: { id: post.id } });
@@ -81,13 +92,38 @@ function CommunityFeed({ communityId }: { communityId: string }) {
   return (
     <View style={styles.screen}>
       <View style={styles.filterBarContainer}>
+        <SortToggle value={sort} onChange={handleSortChange} />
         <CategoryFilterBar selected={selectedCategory} onSelect={setSelectedCategory} />
       </View>
 
+      {voteError ? (
+        <Pressable
+          onPress={clearError}
+          accessibilityRole="alert"
+          accessibilityLabel={`${voteError}. Tap to dismiss.`}
+          style={styles.voteErrorBanner}
+        >
+          <Text style={styles.voteErrorText}>{voteError}</Text>
+        </Pressable>
+      ) : null}
+
       <FlatList
+        ref={listRef}
         data={posts}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <PostCard post={item} onPress={() => handleOpenPost(item)} />}
+        renderItem={({ item }) => (
+          <PostCard
+            post={item}
+            isVoting={isVoting(item.id)}
+            onPress={() => handleOpenPost(item)}
+            onVote={(direction) =>
+              vote(item.id, direction, {
+                score: item.score,
+                myVote: normalizeMyVote(item.my_vote),
+              })
+            }
+          />
+        )}
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={renderEmpty}
@@ -139,9 +175,23 @@ const styles = StyleSheet.create({
   filterBarContainer: {
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
+    gap: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     backgroundColor: colors.background,
+  },
+  voteErrorBanner: {
+    backgroundColor: colors.dangerTint,
+    marginHorizontal: spacing.base,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+  },
+  voteErrorText: {
+    ...typography.variants.caption,
+    color: colors.danger,
+    textAlign: 'center',
   },
   loadingWrapper: {
     padding: spacing.base,

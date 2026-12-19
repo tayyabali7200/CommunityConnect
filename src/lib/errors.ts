@@ -75,6 +75,14 @@ export function toAppError(error: unknown): AppError {
     return new AppError('POST_NOT_FOUND', 'This post is unavailable or you do not have access.');
   }
 
+  if (message.includes('post not found')) {
+    return new AppError('POST_NOT_FOUND', 'This post is unavailable or you do not have access.');
+  }
+
+  if (message.includes('invalid vote value')) {
+    return new AppError('INVALID_VOTE', 'Could not record that vote. Please try again.');
+  }
+
   if (message.includes('invalid photo path')) {
     return new AppError('INVALID_PHOTO_PATH', 'The attached photo could not be saved.');
   }

@@ -4,15 +4,19 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Avatar, Card, Chip, StatusBadge } from '@/components/ui';
 import { PostPhoto } from '@/features/posts/components/PostPhoto';
 import { getDisplayAuthor, type PostItem } from '@/features/posts/schemas';
+import { normalizeMyVote, type VoteValue } from '@/features/votes/applyVote';
+import { VoteButtons } from '@/features/votes/components/VoteButtons';
 import { CATEGORY_META, colors, radii, spacing, typography } from '@/theme';
 import { timeAgo } from '@/utils/timeAgo';
 
 export interface PostCardProps {
   post: PostItem;
   onPress: () => void;
+  onVote: (direction: VoteValue) => void;
+  isVoting?: boolean;
 }
 
-export function PostCard({ post, onPress }: PostCardProps) {
+export function PostCard({ post, onPress, onVote, isVoting = false }: PostCardProps) {
   const displayAuthor = getDisplayAuthor(post);
   const isAnon = post.is_anonymous;
 
@@ -47,14 +51,12 @@ export function PostCard({ post, onPress }: PostCardProps) {
 
       <View style={styles.footer}>
         <Chip label={CATEGORY_META[post.category].label} category={post.category} />
-        <View
-          style={styles.scorePill}
-          accessibilityRole="text"
-          accessibilityLabel={`Score ${post.score}`}
-        >
-          <Ionicons name="arrow-up" size={15} color={colors.primary} accessibilityElementsHidden />
-          <Text style={styles.scoreText}>{post.score}</Text>
-        </View>
+        <VoteButtons
+          score={post.score}
+          myVote={normalizeMyVote(post.my_vote)}
+          disabled={isVoting}
+          onVote={onVote}
+        />
       </View>
     </Card>
   );
@@ -107,19 +109,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-  },
-  scorePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.primaryTint,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radii.full,
-  },
-  scoreText: {
-    ...typography.variants.caption,
-    fontWeight: typography.weights.bold,
-    color: colors.primary,
   },
 });
