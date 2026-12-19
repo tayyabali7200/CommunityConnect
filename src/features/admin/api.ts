@@ -1,10 +1,13 @@
 import {
   type AdminQueueItem,
+  type CommunityStats,
   type CommunityUpdateItem,
+  type DeletePostResult,
+  type MemberItem,
   type PostUpdateItem,
   type QueueFilter,
 } from '@/features/admin/schemas';
-import { uploadResolutionPhoto } from '@/features/posts/photo';
+import { POST_PHOTOS_BUCKET, uploadResolutionPhoto } from '@/features/posts/photo';
 import { type UrgencyLevel } from '@/features/posts/schemas';
 import { AppError, toAppError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -138,6 +141,142 @@ export async function getCommunityUpdates(
     }
 
     return (data ?? []) as CommunityUpdateItem[];
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw toAppError(error);
+  }
+}
+
+export async function getMembers(communityId: string): Promise<MemberItem[]> {
+  try {
+    const { data, error } = await supabase.rpc('get_members', {
+      p_community_id: communityId,
+    });
+
+    if (error) {
+      throw toAppError(error);
+    }
+
+    return (data ?? []) as MemberItem[];
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw toAppError(error);
+  }
+}
+
+export async function approveMember(communityId: string, userId: string): Promise<void> {
+  try {
+    const { error } = await supabase.rpc('approve_member', {
+      p_community_id: communityId,
+      p_user_id: userId,
+    });
+
+    if (error) {
+      throw toAppError(error);
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw toAppError(error);
+  }
+}
+
+export async function removeMember(communityId: string, userId: string): Promise<void> {
+  try {
+    const { error } = await supabase.rpc('remove_member', {
+      p_community_id: communityId,
+      p_user_id: userId,
+    });
+
+    if (error) {
+      throw toAppError(error);
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw toAppError(error);
+  }
+}
+
+export async function regenerateInviteCode(communityId: string): Promise<string> {
+  try {
+    const { data, error } = await supabase.rpc('admin_regenerate_invite_code', {
+      p_community_id: communityId,
+    });
+
+    if (error) {
+      throw toAppError(error);
+    }
+
+    if (!data) {
+      throw new AppError('UNKNOWN_ERROR', 'Something went wrong. Please try again.');
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw toAppError(error);
+  }
+}
+
+export async function getCommunityStats(communityId: string): Promise<CommunityStats> {
+  try {
+    const { data, error } = await supabase.rpc('get_community_stats', {
+      p_community_id: communityId,
+    });
+
+    if (error) {
+      throw toAppError(error);
+    }
+
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) {
+      return {
+        total_issues: 0,
+        resolved_count: 0,
+        resolved_percent: 0,
+        avg_resolution_hours: null,
+      };
+    }
+
+    return {
+      total_issues: row.total_issues,
+      resolved_count: row.resolved_count,
+      resolved_percent: row.resolved_percent,
+      avg_resolution_hours:
+        row.avg_resolution_hours === null || row.avg_resolution_hours === undefined
+          ? null
+          : Number(row.avg_resolution_hours),
+    };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw toAppError(error);
+  }
+}
+
+/**
+ * Deletes a post (cascading DB rows) and best-effort removes its storage photos.
+ * Storage removal failures never roll back or log paths; a warning flag is returned instead.
+ */
+export async function deletePost(postId: string): Promise<DeletePostResult> {
+  try {
+    const { data, error } = await supabase.rpc('admin_delete_post', {
+      p_post_id: postId,
+    });
+
+    if (error) {
+      throw toAppError(error);
+    }
+
+    const paths = (data ?? []).filter((p): p is string => typeof p === 'string' && p.length > 0);
+    if (paths.length === 0) {
+      return { storageWarning: false };
+    }
+
+    try {
+      const { error: storageError } = await supabase.storage.from(POST_PHOTOS_BUCKET).remove(paths);
+      return { storageWarning: Boolean(storageError) };
+    } catch {
+      return { storageWarning: true };
+    }
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw toAppError(error);

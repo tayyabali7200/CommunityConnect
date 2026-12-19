@@ -338,6 +338,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_delete_post: { Args: { p_post_id: string }; Returns: string[] }
+      admin_regenerate_invite_code: {
+        Args: { p_community_id: string }
+        Returns: string
+      }
       admin_update_post: {
         Args: {
           p_clear_urgency?: boolean
@@ -348,6 +353,10 @@ export type Database = {
           p_urgency?: Database["public"]["Enums"]["urgency_level"]
         }
         Returns: string
+      }
+      approve_member: {
+        Args: { p_community_id: string; p_user_id: string }
+        Returns: undefined
       }
       cast_vote: {
         Args: { p_post_id: string; p_value: number }
@@ -409,6 +418,15 @@ export type Database = {
           urgency: Database["public"]["Enums"]["urgency_level"]
         }[]
       }
+      get_community_stats: {
+        Args: { p_community_id: string }
+        Returns: {
+          avg_resolution_hours: number
+          resolved_count: number
+          resolved_percent: number
+          total_issues: number
+        }[]
+      }
       get_community_updates: {
         Args: { p_community_id: string; p_limit?: number; p_offset?: number }
         Returns: {
@@ -447,6 +465,17 @@ export type Database = {
           urgency: Database["public"]["Enums"]["urgency_level"]
         }[]
       }
+      get_members: {
+        Args: { p_community_id: string }
+        Returns: {
+          created_at: string
+          email: string
+          full_name: string
+          role: Database["public"]["Enums"]["member_role"]
+          status: Database["public"]["Enums"]["member_status"]
+          user_id: string
+        }[]
+      }
       get_post: {
         Args: { p_post_id: string }
         Returns: {
@@ -479,6 +508,10 @@ export type Database = {
       is_active_member: { Args: { cid: string }; Returns: boolean }
       is_community_admin: { Args: { cid: string }; Returns: boolean }
       join_by_code: { Args: { p_code: string }; Returns: string }
+      remove_member: {
+        Args: { p_community_id: string; p_user_id: string }
+        Returns: undefined
+      }
       request_to_join: { Args: { p_community_id: string }; Returns: undefined }
       search_communities: {
         Args: { p_query: string }

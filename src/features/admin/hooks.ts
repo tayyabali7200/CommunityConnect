@@ -2,17 +2,26 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import {
   ADMIN_QUEUE_PAGE_SIZE,
+  approveMember,
   COMMUNITY_UPDATES_PAGE_SIZE,
+  deletePost,
   getAdminPost,
   getAdminQueue,
+  getCommunityStats,
   getCommunityUpdates,
+  getMembers,
   getPostUpdates,
+  regenerateInviteCode,
+  removeMember,
   updatePost,
   type AdminUpdatePostParams,
 } from '@/features/admin/api';
 import {
   type AdminQueueItem,
+  type CommunityStats,
   type CommunityUpdateItem,
+  type DeletePostResult,
+  type MemberItem,
   type PostUpdateItem,
   type QueueFilter,
 } from '@/features/admin/schemas';
@@ -91,7 +100,77 @@ export function useAdminUpdatePost() {
         queryClient.invalidateQueries({ queryKey: ['post', variables.postId] }),
         queryClient.invalidateQueries({ queryKey: ['post-updates', variables.postId] }),
         queryClient.invalidateQueries({ queryKey: ['community-updates', variables.communityId] }),
+        queryClient.invalidateQueries({ queryKey: ['community-stats', variables.communityId] }),
         queryClient.invalidateQueries({ queryKey: ['feed', variables.communityId] }),
+      ]);
+    },
+  });
+}
+
+export function useMembers(communityId: string | null, enabled: boolean = true) {
+  return useQuery<MemberItem[], AppError>({
+    queryKey: ['members', communityId],
+    queryFn: () => getMembers(communityId!),
+    enabled: Boolean(communityId) && enabled,
+  });
+}
+
+export function useApproveMember(communityId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, AppError, { userId: string }>({
+    mutationFn: ({ userId }) => approveMember(communityId!, userId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['members', communityId] });
+    },
+  });
+}
+
+export function useRemoveMember(communityId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, AppError, { userId: string }>({
+    mutationFn: ({ userId }) => removeMember(communityId!, userId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['members', communityId] });
+    },
+  });
+}
+
+export function useRegenerateInviteCode(communityId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation<string, AppError, void>({
+    mutationFn: () => regenerateInviteCode(communityId!),
+    onSuccess: (newCode) => {
+      queryClient.setQueryData(['invite-code', communityId], newCode);
+      void queryClient.invalidateQueries({ queryKey: ['invite-code', communityId] });
+    },
+  });
+}
+
+export function useCommunityStats(communityId: string | null) {
+  return useQuery<CommunityStats, AppError>({
+    queryKey: ['community-stats', communityId],
+    queryFn: () => getCommunityStats(communityId!),
+    enabled: Boolean(communityId),
+  });
+}
+
+export function useDeletePost(communityId: string | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation<DeletePostResult, AppError, { postId: string }>({
+    mutationFn: ({ postId }) => deletePost(postId),
+    onSuccess: (_result, { postId }) => {
+      queryClient.removeQueries({ queryKey: ['admin-post', postId] });
+      queryClient.removeQueries({ queryKey: ['post', postId] });
+      queryClient.removeQueries({ queryKey: ['post-updates', postId] });
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-queue', communityId] }),
+        queryClient.invalidateQueries({ queryKey: ['community-updates', communityId] }),
+        queryClient.invalidateQueries({ queryKey: ['community-stats', communityId] }),
+        queryClient.invalidateQueries({ queryKey: ['feed', communityId] }),
       ]);
     },
   });
