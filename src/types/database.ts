@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "17.1"
+    PostgrestVersion: "17.2"
   }
   graphql_public: {
     Tables: {
@@ -136,6 +136,88 @@ export type Database = {
           },
         ]
       }
+      post_authors: {
+        Row: {
+          author_id: string
+          post_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          post_id: string
+        }
+        Update: {
+          author_id?: string
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_authors_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_authors_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: true
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      posts: {
+        Row: {
+          body: string
+          category: Database["public"]["Enums"]["post_category"]
+          community_id: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          photo_path: string | null
+          resolved_at: string | null
+          score: number
+          status: Database["public"]["Enums"]["post_status"]
+          urgency: Database["public"]["Enums"]["urgency_level"] | null
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          category: Database["public"]["Enums"]["post_category"]
+          community_id: string
+          created_at?: string
+          id?: string
+          is_anonymous?: boolean
+          photo_path?: string | null
+          resolved_at?: string | null
+          score?: number
+          status?: Database["public"]["Enums"]["post_status"]
+          urgency?: Database["public"]["Enums"]["urgency_level"] | null
+        }
+        Update: {
+          body?: string
+          category?: Database["public"]["Enums"]["post_category"]
+          community_id?: string
+          created_at?: string
+          id?: string
+          is_anonymous?: boolean
+          photo_path?: string | null
+          resolved_at?: string | null
+          score?: number
+          status?: Database["public"]["Enums"]["post_status"]
+          urgency?: Database["public"]["Enums"]["urgency_level"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "posts_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -167,6 +249,58 @@ export type Database = {
         Args: { p_description?: string; p_name: string }
         Returns: string
       }
+      create_post: {
+        Args: {
+          p_body: string
+          p_category: Database["public"]["Enums"]["post_category"]
+          p_community_id: string
+          p_is_anonymous?: boolean
+          p_photo_path?: string
+        }
+        Returns: string
+      }
+      get_feed: {
+        Args: {
+          p_category?: Database["public"]["Enums"]["post_category"]
+          p_community_id: string
+          p_limit?: number
+          p_offset?: number
+          p_sort?: string
+        }
+        Returns: {
+          author_name: string
+          body: string
+          category: Database["public"]["Enums"]["post_category"]
+          community_id: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          is_mine: boolean
+          my_vote: number
+          photo_path: string
+          score: number
+          status: Database["public"]["Enums"]["post_status"]
+          urgency: Database["public"]["Enums"]["urgency_level"]
+        }[]
+      }
+      get_post: {
+        Args: { p_post_id: string }
+        Returns: {
+          author_name: string
+          body: string
+          category: Database["public"]["Enums"]["post_category"]
+          community_id: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          is_mine: boolean
+          my_vote: number
+          photo_path: string
+          score: number
+          status: Database["public"]["Enums"]["post_status"]
+          urgency: Database["public"]["Enums"]["urgency_level"]
+        }[]
+      }
       is_active_member: { Args: { cid: string }; Returns: boolean }
       is_community_admin: { Args: { cid: string }; Returns: boolean }
       join_by_code: { Args: { p_code: string }; Returns: string }
@@ -183,6 +317,19 @@ export type Database = {
     Enums: {
       member_role: "admin" | "member"
       member_status: "pending" | "active"
+      post_category:
+        | "water_power"
+        | "security"
+        | "cleanliness"
+        | "infrastructure"
+        | "general"
+      post_status:
+        | "pending"
+        | "under_review"
+        | "in_progress"
+        | "resolved"
+        | "rejected"
+      urgency_level: "low" | "medium" | "high"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -315,6 +462,21 @@ export const Constants = {
     Enums: {
       member_role: ["admin", "member"],
       member_status: ["pending", "active"],
+      post_category: [
+        "water_power",
+        "security",
+        "cleanliness",
+        "infrastructure",
+        "general",
+      ],
+      post_status: [
+        "pending",
+        "under_review",
+        "in_progress",
+        "resolved",
+        "rejected",
+      ],
+      urgency_level: ["low", "medium", "high"],
     },
   },
 } as const
