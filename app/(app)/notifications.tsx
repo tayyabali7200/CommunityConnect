@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, EmptyState, OfflineHint, Skeleton } from '@/components/ui';
@@ -47,31 +47,48 @@ export default function NotificationsScreen() {
 
   const unreadCount = unreadQuery.data ?? 0;
 
-  const handleOpenNotification = (item: NotificationRecord) => {
-    if (item.read_at === null) {
-      markRead.mutate({ id: item.id });
-    }
+  const handleOpenNotification = useCallback(
+    (item: NotificationRecord) => {
+      if (item.read_at === null) {
+        markRead.mutate({ id: item.id });
+      }
 
-    const target = routeForNotification(item);
-    if (target.kind === 'switch_community') {
-      router.push('/(app)/communities/switch');
-      return;
-    }
+      const target = routeForNotification(item);
+      if (target.kind === 'switch_community') {
+        router.push('/(app)/communities/switch');
+        return;
+      }
 
-    const isStillActiveMember = communities.some(
-      (c) => c.id === target.communityId && c.status === 'active',
-    );
-    if (isStillActiveMember && activeCommunity?.id !== target.communityId) {
-      setActiveCommunityId(target.communityId);
-    }
+      const isStillActiveMember = communities.some(
+        (c) => c.id === target.communityId && c.status === 'active',
+      );
+      if (isStillActiveMember && activeCommunity?.id !== target.communityId) {
+        setActiveCommunityId(target.communityId);
+      }
 
-    if (target.kind === 'post') {
-      router.push({ pathname: '/(app)/post/[id]', params: { id: target.postId } });
-      return;
-    }
+      if (target.kind === 'post') {
+        router.push({ pathname: '/(app)/post/[id]', params: { id: target.postId } });
+        return;
+      }
 
-    router.push('/(app)/(tabs)/feed');
-  };
+      router.push('/(app)/(tabs)/feed');
+    },
+    [activeCommunity?.id, communities, markRead, router, setActiveCommunityId],
+  );
+
+  const keyExtractor = useCallback((item: NotificationRecord) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: NotificationRecord }) => (
+      <NotificationItem notification={item} onPress={() => handleOpenNotification(item)} />
+    ),
+    [handleOpenNotification],
+  );
+
+  const handleRefresh = useCallback(() => {
+    void notificationsQuery.refetch();
+    void unreadQuery.refetch();
+  }, [notificationsQuery, unreadQuery]);
 
   const renderEmpty = () => {
     if (notificationsQuery.isLoading) {
@@ -138,10 +155,8 @@ export default function NotificationsScreen() {
 
       <FlatList
         data={items}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <NotificationItem notification={item} onPress={() => handleOpenNotification(item)} />
-        )}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.listContent}
         ListEmptyComponent={renderEmpty}
         ListFooterComponent={
@@ -152,11 +167,17 @@ export default function NotificationsScreen() {
             </View>
           ) : undefined
         }
-        refreshing={notificationsQuery.isRefetching && !notificationsQuery.isFetchingNextPage}
-        onRefresh={() => {
-          void notificationsQuery.refetch();
-          void unreadQuery.refetch();
-        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={notificationsQuery.isRefetching && !notificationsQuery.isFetchingNextPage}
+            onRefresh={handleRefresh}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+          />
+        }
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
         onEndReached={() => {
           if (notificationsQuery.hasNextPage && !notificationsQuery.isFetchingNextPage) {
             void notificationsQuery.fetchNextPage();

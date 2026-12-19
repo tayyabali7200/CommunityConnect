@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   StyleSheet,
   Text,
@@ -33,6 +35,16 @@ export function Button({
   testID,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const [pressScale] = useState(() => new Animated.Value(1));
+
+  const animateScale = (toValue: number) => {
+    Animated.spring(pressScale, {
+      toValue,
+      speed: 45,
+      bounciness: 4,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const handlePress = () => {
     if (isDisabled) return;
@@ -42,32 +54,38 @@ export function Button({
   const spinnerColor = variant === 'primary' ? colors.onPrimary : colors.primary;
 
   return (
-    <Pressable
-      testID={testID}
-      onPress={handlePress}
-      disabled={isDisabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? title}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-      style={({ pressed }) => [
-        styles.base,
-        styles[variant],
-        isDisabled && styles.disabled,
-        pressed && !isDisabled && styles.pressed,
-        style,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator
-          testID={testID ? `${testID}-spinner` : 'button-spinner'}
-          size="small"
-          color={spinnerColor}
-          accessibilityLabel="Loading"
-        />
-      ) : (
-        <Text style={[styles.label, styles[`${variant}Label`]]}>{title}</Text>
-      )}
-    </Pressable>
+    <Animated.View style={{ transform: [{ scale: pressScale }] }}>
+      <Pressable
+        testID={testID}
+        onPress={handlePress}
+        onPressIn={() => {
+          if (!isDisabled) animateScale(0.97);
+        }}
+        onPressOut={() => animateScale(1)}
+        disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? title}
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        style={({ pressed }) => [
+          styles.base,
+          styles[variant],
+          isDisabled && styles.disabled,
+          pressed && !isDisabled && styles.pressed,
+          style,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator
+            testID={testID ? `${testID}-spinner` : 'button-spinner'}
+            size="small"
+            color={spinnerColor}
+            accessibilityLabel="Loading"
+          />
+        ) : (
+          <Text style={[styles.label, styles[`${variant}Label`]]}>{title}</Text>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 

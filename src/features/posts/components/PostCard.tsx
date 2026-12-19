@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Card, Chip, StatusBadge } from '@/components/ui';
 import { PostPhoto } from '@/features/posts/components/PostPhoto';
@@ -16,51 +17,64 @@ export interface PostCardProps {
   isVoting?: boolean;
 }
 
-export function PostCard({ post, onPress, onVote, isVoting = false }: PostCardProps) {
+function PostCardInner({ post, onPress, onVote, isVoting = false }: PostCardProps) {
   const displayAuthor = getDisplayAuthor(post);
   const isAnon = post.is_anonymous;
+  const [fadeOpacity] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    Animated.timing(fadeOpacity, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [fadeOpacity]);
 
   return (
-    <Card
-      onPress={onPress}
-      accessibilityLabel={`${CATEGORY_META[post.category].label} report by ${displayAuthor}`}
-      style={styles.card}
-    >
-      <View style={styles.topRow}>
-        <View style={styles.authorRow}>
-          {isAnon ? (
-            <View style={styles.anonIconCircle} accessibilityElementsHidden>
-              <Ionicons name="person-outline" size={16} color={colors.textSecondary} />
+    <Animated.View style={{ opacity: fadeOpacity }}>
+      <Card
+        onPress={onPress}
+        accessibilityLabel={`${CATEGORY_META[post.category].label} report by ${displayAuthor}`}
+        style={styles.card}
+      >
+        <View style={styles.topRow}>
+          <View style={styles.authorRow}>
+            {isAnon ? (
+              <View style={styles.anonIconCircle} accessibilityElementsHidden>
+                <Ionicons name="person-outline" size={16} color={colors.textSecondary} />
+              </View>
+            ) : (
+              <Avatar name={displayAuthor} size="sm" />
+            )}
+            <View style={styles.authorMeta}>
+              <Text style={styles.authorName} numberOfLines={1}>
+                {displayAuthor}
+              </Text>
+              <Text style={styles.timestamp}>{timeAgo(post.created_at)}</Text>
             </View>
-          ) : (
-            <Avatar name={displayAuthor} size="sm" />
-          )}
-          <View style={styles.authorMeta}>
-            <Text style={styles.authorName} numberOfLines={1}>
-              {displayAuthor}
-            </Text>
-            <Text style={styles.timestamp}>{timeAgo(post.created_at)}</Text>
           </View>
+          <StatusBadge status={post.status} />
         </View>
-        <StatusBadge status={post.status} />
-      </View>
 
-      <Text style={styles.body}>{post.body}</Text>
+        <Text style={styles.body}>{post.body}</Text>
 
-      {post.photo_path ? <PostPhoto path={post.photo_path} /> : null}
+        {post.photo_path ? <PostPhoto path={post.photo_path} /> : null}
 
-      <View style={styles.footer}>
-        <Chip label={CATEGORY_META[post.category].label} category={post.category} />
-        <VoteButtons
-          score={post.score}
-          myVote={normalizeMyVote(post.my_vote)}
-          disabled={isVoting}
-          onVote={onVote}
-        />
-      </View>
-    </Card>
+        <View style={styles.footer}>
+          <Chip label={CATEGORY_META[post.category].label} category={post.category} />
+          <VoteButtons
+            score={post.score}
+            myVote={normalizeMyVote(post.my_vote)}
+            disabled={isVoting}
+            onVote={onVote}
+          />
+        </View>
+      </Card>
+    </Animated.View>
   );
 }
+
+export const PostCard = memo(PostCardInner);
 
 const styles = StyleSheet.create({
   card: {
