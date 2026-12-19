@@ -7,6 +7,9 @@ import { Avatar, Button, Card, Chip, EmptyState, Skeleton, StatusBadge } from '@
 import { PostPhoto } from '@/features/posts/components/PostPhoto';
 import { usePost } from '@/features/posts/hooks';
 import { getDisplayAuthor } from '@/features/posts/schemas';
+import { normalizeMyVote } from '@/features/votes/applyVote';
+import { VoteButtons } from '@/features/votes/components/VoteButtons';
+import { useVote } from '@/features/votes/hooks';
 import { CATEGORY_META, colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
 import { timeAgo } from '@/utils/timeAgo';
 
@@ -15,6 +18,12 @@ export default function PostDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const postId = typeof id === 'string' && id.length > 0 ? id : null;
   const postQuery = usePost(postId);
+  const {
+    vote,
+    isVoting,
+    errorMessage: voteError,
+    clearError,
+  } = useVote(postQuery.data?.community_id ?? null);
 
   const renderContent = () => {
     if (!postId) {
@@ -95,20 +104,29 @@ export default function PostDetailScreen() {
 
           <View style={styles.footer}>
             <Chip label={CATEGORY_META[post.category].label} category={post.category} />
-            <View
-              style={styles.scorePill}
-              accessibilityRole="text"
-              accessibilityLabel={`Score ${post.score}`}
-            >
-              <Ionicons
-                name="arrow-up"
-                size={16}
-                color={colors.primary}
-                accessibilityElementsHidden
-              />
-              <Text style={styles.scoreText}>{post.score}</Text>
-            </View>
+            <VoteButtons
+              score={post.score}
+              myVote={normalizeMyVote(post.my_vote)}
+              disabled={isVoting(post.id)}
+              onVote={(direction) =>
+                vote(post.id, direction, {
+                  score: post.score,
+                  myVote: normalizeMyVote(post.my_vote),
+                })
+              }
+            />
           </View>
+
+          {voteError ? (
+            <Pressable
+              onPress={clearError}
+              accessibilityRole="alert"
+              accessibilityLabel={`${voteError}. Tap to dismiss.`}
+              style={styles.voteErrorBanner}
+            >
+              <Text style={styles.voteErrorText}>{voteError}</Text>
+            </Pressable>
+          ) : null}
         </Card>
 
         <Card style={styles.updatesCard}>
@@ -238,19 +256,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  scorePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.primaryTint,
+  voteErrorBanner: {
+    backgroundColor: colors.dangerTint,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radii.full,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
   },
-  scoreText: {
+  voteErrorText: {
     ...typography.variants.caption,
-    fontWeight: typography.weights.bold,
-    color: colors.primary,
+    color: colors.danger,
+    textAlign: 'center',
   },
   updatesCard: {
     gap: spacing.xs,
