@@ -70,5 +70,33 @@ All helper functions and RPCs are `SECURITY DEFINER` with `set search_path = ''`
 - **Admin-only identity RPCs (`get_admin_queue` and `get_admin_post`)**: Verify `is_community_admin` inside the `SECURITY DEFINER` function (raising `"Not allowed"` for non-admins or missing posts) and return real `author_id`, `author_name` (`profiles.full_name`), and `author_email` (`auth.users.email`), including on anonymous posts.
 - **Member anonymity remains intact**: No author identity is ever added to `posts`, `get_feed`, `get_post`, `get_post_updates`, or `get_community_updates`. Members continue to see `"Anonymous Member"` and `author_name = NULL` on anonymous posts.
 
+## Members and Invites (Phase 8)
+
+- **Member management RPCs (admin only)**: `get_members` returns pending requests first, then active members ordered by `created_at` (emails come from `auth.users.email` and are never exposed to non-admins). `approve_member` promotes only `pending` rows to `active`. `remove_member` deletes a `memberships` row (rejecting pending requests or removing active members) while refusing to remove the Admin or the caller; past posts and votes remain intact.
+- **Invite sharing & QR rotation**: Invite codes (`COMM-XXXX`, alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`) remain readable only by the Admin via `community_invites`. `admin_regenerate_invite_code` atomically replaces the code so the old code stops working immediately. The Invite screen renders the exact code string as a QR code (`react-native-qrcode-svg`), with copy (`expo-clipboard`) and share actions. The Join screen's `QrScannerModal` (`expo-camera`, QR-only) validates scans via `normalizeInviteCode` and `isValidInviteCode` before submitting through `joinByCode`.
+
+## Stats (Phase 8)
+
+- **`get_community_stats(p_community_id)`**: Active members only. Returns `total_issues`, `resolved_count`, `resolved_percent` (`round(100 * resolved / total)`, `0` when empty), and `avg_resolution_hours` (average of `resolved_at - created_at` in hours over resolved posts, `NULL` when none are resolved).
+- **UI banner**: `StatsBanner` displays `"Issues reported"`, `"Resolved"`, and `"Avg. resolution time"` (formatted by `src/utils/formatDuration.ts`) at the top of both the Feed and the Admin Dashboard, hiding gracefully if the query fails. Keyed by community id and invalidated after `admin_update_post` and `admin_delete_post`.
+
+## Deleting Posts (Phase 8)
+
+- **`admin_delete_post(p_post_id)`**: Admin only. Collects the post's `photo_path` and every non-null `resolution_photo_path` from `post_updates` before deleting the post (cascading to `post_authors`, `votes`, and `post_updates`) and returns those storage paths to the client without touching `storage.objects`.
+- **Storage cleanup**: A `DELETE` policy (`post_photos_delete_admin`) on `storage.objects` lets only the community's active Admin delete objects matching `<community_id>/(posts|resolutions)/<file>.jpg` (regex validated before UUID cast). The client removes returned paths after the RPC succeeds; storage removal failures surface a warning without logging paths or reverting the DB deletion.
+
+## Notifications (Phase 9)
+
+- **Recipients & anonymity**:
+  - On `post_updates` INSERT (`notify_on_post_update` trigger): notifies the post's author (looked up from `post_authors`, even when anonymous — sent only to that author) **and** every active member who upvoted (`votes.value = 1`). Never notifies the acting Admin, downvoters, non-voters, or removed/pending members. Deduplicated to one row per person even if the author upvoted their own post. Messages contain no author names, emails, or anonymity flags.
+  - On `memberships` UPDATE (`pending → active`): inserts `membership_approved`.
+  - On `memberships` DELETE (`role = 'member'`): inserts `membership_removed` (declined wording if old status was `pending`, removed wording if `active`).
+  - Triggers guard inserts with `EXISTS` checks on `profiles` and `communities` so cascading deletes never fail.
+- **RLS & RPCs**: `public.notifications` is added to the `supabase_realtime` publication with `SELECT`-only RLS (`user_id = (select auth.uid())`) and no direct client writes. `get_notifications`, `get_unread_count`, `mark_notification_read`, and `mark_all_notifications_read` operate strictly on the caller's rows.
+- **Realtime & foreground fallback**: `RealtimeProvider` (inside `app/(app)/_layout.tsx`) subscribes to `postgres_changes` `INSERT` on `notifications` filtered by `user_id=eq.<id>`, invalidating notification, feed, post, updates, stats, and community caches as needed, displaying an auto-hiding `NotificationToast` (suppressed while the inbox is focused), and refetching unread count on `AppState` foreground resume.
+- **Limits**: In-app only — no remote push notifications or emails are sent (Expo Go does not support remote push without custom credentials/dev builds).
+
+
+
 
 

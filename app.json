@@ -39,6 +39,12 @@
           "photosPermission": "CommunityConnect needs access to your photos so you can attach images to issue reports.",
           "cameraPermission": "CommunityConnect needs access to your camera so you can take photos of community issues."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "CommunityConnect uses the camera to scan community invite QR codes and to photograph issues"
+        }
       ]
     ],
     "experiments": {

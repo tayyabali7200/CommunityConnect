@@ -136,6 +136,62 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          community_id: string
+          created_at: string
+          id: string
+          message: string
+          post_id: string | null
+          read_at: string | null
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          community_id: string
+          created_at?: string
+          id?: string
+          message: string
+          post_id?: string | null
+          read_at?: string | null
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        Update: {
+          community_id?: string
+          created_at?: string
+          id?: string
+          message?: string
+          post_id?: string | null
+          read_at?: string | null
+          type?: Database["public"]["Enums"]["notification_type"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_authors: {
         Row: {
           author_id: string
@@ -338,6 +394,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_delete_post: { Args: { p_post_id: string }; Returns: string[] }
+      admin_regenerate_invite_code: {
+        Args: { p_community_id: string }
+        Returns: string
+      }
       admin_update_post: {
         Args: {
           p_clear_urgency?: boolean
@@ -348,6 +409,10 @@ export type Database = {
           p_urgency?: Database["public"]["Enums"]["urgency_level"]
         }
         Returns: string
+      }
+      approve_member: {
+        Args: { p_community_id: string; p_user_id: string }
+        Returns: undefined
       }
       cast_vote: {
         Args: { p_post_id: string; p_value: number }
@@ -409,6 +474,15 @@ export type Database = {
           urgency: Database["public"]["Enums"]["urgency_level"]
         }[]
       }
+      get_community_stats: {
+        Args: { p_community_id: string }
+        Returns: {
+          avg_resolution_hours: number
+          resolved_count: number
+          resolved_percent: number
+          total_issues: number
+        }[]
+      }
       get_community_updates: {
         Args: { p_community_id: string; p_limit?: number; p_offset?: number }
         Returns: {
@@ -447,6 +521,30 @@ export type Database = {
           urgency: Database["public"]["Enums"]["urgency_level"]
         }[]
       }
+      get_members: {
+        Args: { p_community_id: string }
+        Returns: {
+          created_at: string
+          email: string
+          full_name: string
+          role: Database["public"]["Enums"]["member_role"]
+          status: Database["public"]["Enums"]["member_status"]
+          user_id: string
+        }[]
+      }
+      get_notifications: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: {
+          community_id: string
+          community_name: string
+          created_at: string
+          id: string
+          message: string
+          post_id: string
+          read_at: string
+          type: Database["public"]["Enums"]["notification_type"]
+        }[]
+      }
       get_post: {
         Args: { p_post_id: string }
         Returns: {
@@ -476,9 +574,19 @@ export type Database = {
           resolution_photo_path: string
         }[]
       }
+      get_unread_count: { Args: Record<PropertyKey, never>; Returns: number }
       is_active_member: { Args: { cid: string }; Returns: boolean }
       is_community_admin: { Args: { cid: string }; Returns: boolean }
       join_by_code: { Args: { p_code: string }; Returns: string }
+      mark_all_notifications_read: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      mark_notification_read: { Args: { p_id: string }; Returns: undefined }
+      remove_member: {
+        Args: { p_community_id: string; p_user_id: string }
+        Returns: undefined
+      }
       request_to_join: { Args: { p_community_id: string }; Returns: undefined }
       search_communities: {
         Args: { p_query: string }
@@ -492,6 +600,11 @@ export type Database = {
     Enums: {
       member_role: "admin" | "member"
       member_status: "pending" | "active"
+      notification_type:
+        | "status_changed"
+        | "admin_response"
+        | "membership_approved"
+        | "membership_removed"
       post_category:
         | "water_power"
         | "security"
@@ -637,6 +750,12 @@ export const Constants = {
     Enums: {
       member_role: ["admin", "member"],
       member_status: ["pending", "active"],
+      notification_type: [
+        "status_changed",
+        "admin_response",
+        "membership_approved",
+        "membership_removed",
+      ],
       post_category: [
         "water_power",
         "security",
