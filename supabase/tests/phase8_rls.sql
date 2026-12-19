@@ -190,9 +190,13 @@ begin
   if v_new_code = v_old_code then raise exception 'Regenerated code must differ from old code'; end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', v_e, 'role', 'authenticated')::text, true);
+  -- After Phase 10 (0008_hardening), invalid invite codes return NULL (to preserve join_attempts)
+  -- instead of raising an exception. Accept either NULL or an exception as failure.
   v_failed := false;
   begin
-    perform public.join_by_code(v_old_code);
+    if public.join_by_code(v_old_code) is null then
+      v_failed := true;
+    end if;
   exception when others then v_failed := true; end;
   if not v_failed then raise exception 'Old invite code must fail after regeneration'; end if;
 

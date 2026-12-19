@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -30,6 +31,7 @@ const DEFAULT_CATEGORY: CategoryKey = 'general';
 
 export default function CreatePostScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { activeCommunity, isLoading } = useActiveCommunity();
   const createPost = useCreatePost();
   const submittingRef = useRef(false);
@@ -83,10 +85,13 @@ export default function CreatePostScreen() {
 
     if (!parsed.success) return;
 
+    // Capture the community id before any async upload so switching communities mid-upload
+    // cannot send the photo or post to a different community.
+    const targetCommunityId = activeCommunity.id;
     submittingRef.current = true;
     try {
       await createPost.mutateAsync({
-        communityId: activeCommunity.id,
+        communityId: targetCommunityId,
         body: parsed.data.body,
         category: parsed.data.category,
         isAnonymous: parsed.data.isAnonymous,
@@ -98,6 +103,11 @@ export default function CreatePostScreen() {
       Alert.alert('Report posted', 'Your report is now live in the community feed.');
       router.navigate('/(app)/(tabs)/feed');
     } catch (error) {
+      if (error instanceof AppError && error.code === 'ACCESS_REVOKED') {
+        void queryClient.invalidateQueries({ queryKey: ['my-communities'] });
+        router.replace('/(app)/communities/switch');
+        return;
+      }
       setSubmitError(
         error instanceof AppError ? error.userMessage : 'Something went wrong. Please try again.',
       );

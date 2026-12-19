@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
+import { Button, Card, EmptyState, OfflineHint, Skeleton } from '@/components/ui';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
 import { NotificationItem } from '@/features/notifications/components/NotificationItem';
 import {
@@ -79,8 +79,10 @@ export default function NotificationsScreen() {
     }
 
     if (notificationsQuery.isError) {
+      const isNetworkError = notificationsQuery.error.code === 'NETWORK_ERROR';
       return (
         <View style={styles.stateWrap}>
+          {isNetworkError ? <OfflineHint /> : null}
           <Card style={styles.errorCard}>
             <Text style={styles.errorTitle}>Could not load notifications</Text>
             <Text style={styles.errorMessage}>{notificationsQuery.error.userMessage}</Text>
@@ -223,6 +225,7 @@ const styles = StyleSheet.create({
   },
   stateWrap: {
     padding: spacing.base,
+    gap: spacing.md,
   },
   skeletonWrap: {
     padding: spacing.base,

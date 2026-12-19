@@ -1,8 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
+import { Button, Card, EmptyState, OfflineHint, Skeleton } from '@/components/ui';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
 import { NoCommunityEmptyState } from '@/features/communities/components/NoCommunityEmptyState';
 import { CategoryFilterBar } from '@/features/posts/components/CategoryFilterBar';
@@ -32,11 +33,21 @@ function FeedSkeletonList() {
 
 function CommunityFeed({ communityId }: { communityId: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const listRef = useRef<FlatList<PostItem>>(null);
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey | null>(null);
   const [sort, setSort] = useState<FeedSort>('new');
   const feedQuery = useFeed(communityId, selectedCategory, sort);
   const { vote, isVoting, errorMessage: voteError, clearError } = useVote(communityId);
+
+  const isAccessRevoked = feedQuery.isError && feedQuery.error.code === 'ACCESS_REVOKED';
+  const isNetworkError = feedQuery.isError && feedQuery.error.code === 'NETWORK_ERROR';
+
+  useEffect(() => {
+    if (!isAccessRevoked) return;
+    void queryClient.invalidateQueries({ queryKey: ['my-communities'] });
+    router.replace('/(app)/communities/switch');
+  }, [isAccessRevoked, queryClient, router]);
 
   const posts = useMemo(
     () => feedQuery.data?.pages.flatMap((page) => page) ?? [],
@@ -66,10 +77,18 @@ function CommunityFeed({ communityId }: { communityId: string }) {
     if (feedQuery.isError) {
       return (
         <View style={styles.stateContainer}>
+          {isNetworkError ? <OfflineHint /> : null}
           <Card style={styles.errorCard}>
             <Text style={styles.errorTitle}>Could not load feed</Text>
             <Text style={styles.errorMessage}>{feedQuery.error.userMessage}</Text>
-            <Button title="Retry" variant="secondary" onPress={() => void feedQuery.refetch()} />
+            {isAccessRevoked ? (
+              <Button
+                title="Switch community"
+                onPress={() => router.replace('/(app)/communities/switch')}
+              />
+            ) : (
+              <Button title="Retry" variant="secondary" onPress={() => void feedQuery.refetch()} />
+            )}
           </Card>
         </View>
       );
@@ -224,6 +243,7 @@ const styles = StyleSheet.create({
   },
   stateContainer: {
     paddingTop: spacing.base,
+    gap: spacing.md,
   },
   errorCard: {
     gap: spacing.md,
