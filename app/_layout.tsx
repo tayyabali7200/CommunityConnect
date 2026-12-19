@@ -5,10 +5,15 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AnimatedSplash } from '@/components/AnimatedSplash';
+import { AppErrorBoundary, ErrorFallbackView } from '@/components/AppErrorBoundary';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { queryClient } from '@/lib/queryClient';
 
 void SplashScreen.preventAutoHideAsync();
+
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  return <ErrorFallbackView error={error} onRetry={retry} />;
+}
 
 function RootNavigator() {
   const router = useRouter();
@@ -48,10 +53,12 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <SessionProvider>
-        <RootNavigator />
-      </SessionProvider>
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <RootNavigator />
+        </SessionProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
 }

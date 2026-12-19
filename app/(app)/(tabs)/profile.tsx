@@ -57,7 +57,10 @@ export default function ProfileScreen() {
         </View>
 
         {profileQuery.isError ? (
-          <Text style={styles.errorText}>{profileQuery.error.userMessage}</Text>
+          <View style={styles.errorRow}>
+            <Text style={styles.errorText}>{profileQuery.error.userMessage}</Text>
+            <Button title="Retry" variant="ghost" onPress={() => void profileQuery.refetch()} />
+          </View>
         ) : null}
 
         {signOut.isError ? <Text style={styles.errorText}>{signOut.error.userMessage}</Text> : null}
@@ -158,6 +161,10 @@ const styles = StyleSheet.create({
   errorText: {
     ...typography.variants.caption,
     color: colors.danger,
+  },
+  errorRow: {
+    gap: spacing.xs,
+    alignItems: 'flex-start',
   },
   communitiesCard: {
     gap: spacing.md,

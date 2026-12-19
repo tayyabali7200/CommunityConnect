@@ -143,7 +143,10 @@ export async function joinByCode(code: string): Promise<string> {
     }
 
     if (!data) {
-      throw new AppError('UNKNOWN_ERROR', 'Something went wrong. Please try again.');
+      throw new AppError(
+        'INVALID_INVITE_CODE',
+        "That invite code doesn't exist. Check it and try again.",
+      );
     }
 
     return data;

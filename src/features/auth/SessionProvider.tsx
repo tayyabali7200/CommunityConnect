@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { logger } from '@/lib/logger';
+import { setAuthExpiredHandler } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 
 export interface SessionContextValue {
@@ -58,8 +59,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    setAuthExpiredHandler(() => {
+      void supabase.auth.signOut();
+    });
+
     return () => {
       isMounted = false;
+      setAuthExpiredHandler(null);
       authListener.subscription.unsubscribe();
     };
   }, [queryClient]);

@@ -49,6 +49,26 @@ export function toAppError(error: unknown): AppError {
     logger.warn('Auth/API error mapped', { name, code, status, reason });
   }
 
+  if (
+    message.includes('too many attempts. please try again later') ||
+    message.includes('too many attempts')
+  ) {
+    return new AppError('RATE_LIMITED', 'Too many attempts. Please try again later.');
+  }
+
+  if (message.includes('posting limit reached')) {
+    return new AppError('POST_RATE_LIMITED', 'Posting limit reached. Please try again later.');
+  }
+
+  if (
+    message.includes('authentication required') ||
+    message.includes('jwt expired') ||
+    message.includes('invalid jwt') ||
+    code === 'pgrst301'
+  ) {
+    return new AppError('AUTH_EXPIRED', 'Your session has expired. Please log in again.');
+  }
+
   if (message.includes('invalid invite code') || (code === 'p0002' && message.includes('invite'))) {
     return new AppError(
       'INVALID_INVITE_CODE',
@@ -65,18 +85,15 @@ export function toAppError(error: unknown): AppError {
   }
 
   if (message.includes('active community membership required')) {
-    return new AppError(
-      'MEMBERSHIP_REQUIRED',
-      'You need an active membership in this community to do that.',
-    );
+    return new AppError('ACCESS_REVOKED', 'You no longer have access to this community.');
   }
 
   if (message.includes('not authorized to view this post')) {
-    return new AppError('POST_NOT_FOUND', 'This post is unavailable or you do not have access.');
+    return new AppError('POST_NOT_FOUND', 'This post is no longer available.');
   }
 
   if (message.includes('post not found')) {
-    return new AppError('POST_NOT_FOUND', 'This post is unavailable or you do not have access.');
+    return new AppError('POST_NOT_FOUND', 'This post is no longer available.');
   }
 
   if (message.includes('invalid vote value')) {
@@ -200,10 +217,15 @@ export function toAppError(error: unknown): AppError {
     status === 502 ||
     status === 503 ||
     status === 504 ||
+    name === 'aborterror' ||
     message.includes('network request failed') ||
     message.includes('failed to fetch') ||
     message.includes('network error') ||
     message.includes('fetch failed') ||
+    message.includes('failed to connect') ||
+    message.includes('request aborted') ||
+    message.includes('timed out') ||
+    message.includes('timeout') ||
     message.includes('etimedout') ||
     message.includes('econnrefused')
   ) {

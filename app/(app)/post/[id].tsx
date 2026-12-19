@@ -1,9 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Avatar, Button, Card, Chip, EmptyState, Skeleton, StatusBadge } from '@/components/ui';
+import {
+  Avatar,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  OfflineHint,
+  Skeleton,
+  StatusBadge,
+} from '@/components/ui';
 import { UpdateTimeline } from '@/features/admin/components/UpdateTimeline';
 import { usePostUpdates } from '@/features/admin/hooks';
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
@@ -19,6 +30,7 @@ import { timeAgo } from '@/utils/timeAgo';
 
 export default function PostDetailScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const postId = typeof id === 'string' && id.length > 0 ? id : null;
   const { activeCommunity, isAdmin } = useActiveCommunity();
@@ -30,6 +42,14 @@ export default function PostDetailScreen() {
     errorMessage: voteError,
     clearError,
   } = useVote(postQuery.data?.community_id ?? null);
+
+  const isAccessRevoked = postQuery.isError && postQuery.error.code === 'ACCESS_REVOKED';
+
+  useEffect(() => {
+    if (!isAccessRevoked) return;
+    void queryClient.invalidateQueries({ queryKey: ['my-communities'] });
+    router.replace('/(app)/communities/switch');
+  }, [isAccessRevoked, queryClient, router]);
 
   const renderContent = () => {
     if (!postId) {
@@ -58,12 +78,37 @@ export default function PostDetailScreen() {
     }
 
     if (postQuery.isError) {
+      if (postQuery.error.code === 'POST_NOT_FOUND') {
+        return (
+          <Card>
+            <EmptyState
+              icon="document-text-outline"
+              title="Post unavailable"
+              message="This post is no longer available."
+              actionLabel="Go back"
+              onAction={() => router.back()}
+            />
+          </Card>
+        );
+      }
+
+      const isNetworkError = postQuery.error.code === 'NETWORK_ERROR';
       return (
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Could not load report</Text>
-          <Text style={styles.errorMessage}>{postQuery.error.userMessage}</Text>
-          <Button title="Retry" variant="secondary" onPress={() => void postQuery.refetch()} />
-        </Card>
+        <View style={styles.detailStack}>
+          {isNetworkError ? <OfflineHint /> : null}
+          <Card style={styles.errorCard}>
+            <Text style={styles.errorTitle}>Could not load report</Text>
+            <Text style={styles.errorMessage}>{postQuery.error.userMessage}</Text>
+            {isAccessRevoked ? (
+              <Button
+                title="Switch community"
+                onPress={() => router.replace('/(app)/communities/switch')}
+              />
+            ) : (
+              <Button title="Retry" variant="secondary" onPress={() => void postQuery.refetch()} />
+            )}
+          </Card>
+        </View>
       );
     }
 
@@ -73,8 +118,8 @@ export default function PostDetailScreen() {
         <Card>
           <EmptyState
             icon="document-text-outline"
-            title="Report not found"
-            message="This report may have been removed or you may not have access."
+            title="Post unavailable"
+            message="This post is no longer available."
             actionLabel="Go back"
             onAction={() => router.back()}
           />
