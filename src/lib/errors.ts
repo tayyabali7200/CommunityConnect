@@ -83,6 +83,41 @@ export function toAppError(error: unknown): AppError {
     return new AppError('INVALID_VOTE', 'Could not record that vote. Please try again.');
   }
 
+  if (message.includes('not allowed')) {
+    return new AppError('NOT_ALLOWED', 'You do not have permission to perform this action.');
+  }
+
+  if (message.includes('already closed')) {
+    return new AppError('POST_CLOSED', 'This issue is closed and cannot be updated further.');
+  }
+
+  if (message.includes('invalid status transition')) {
+    return new AppError('INVALID_TRANSITION', 'That status change is not allowed.');
+  }
+
+  if (message.includes('note is required when rejecting')) {
+    return new AppError('NOTE_REQUIRED', 'A note is required when rejecting a report.');
+  }
+
+  if (message.includes('note must be 500 characters')) {
+    return new AppError('INVALID_NOTE', 'Note must be 500 characters or fewer.');
+  }
+
+  if (
+    message.includes('resolution photo is only allowed') ||
+    message.includes('invalid resolution photo path')
+  ) {
+    return new AppError('INVALID_RESOLUTION_PHOTO', 'The resolution photo could not be saved.');
+  }
+
+  if (message.includes('no changes provided')) {
+    return new AppError('NO_CHANGES', 'Please change the status, urgency, or add a note.');
+  }
+
+  if (message.includes('invalid filter')) {
+    return new AppError('INVALID_FILTER', 'Could not load that filter. Please try again.');
+  }
+
   if (message.includes('invalid photo path')) {
     return new AppError('INVALID_PHOTO_PATH', 'The attached photo could not be saved.');
   }

@@ -4,6 +4,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar, Button, Card, Chip, EmptyState, Skeleton, StatusBadge } from '@/components/ui';
+import { UpdateTimeline } from '@/features/admin/components/UpdateTimeline';
+import { usePostUpdates } from '@/features/admin/hooks';
+import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
+import { BeforeAfterCard } from '@/features/posts/components/BeforeAfterCard';
 import { PostPhoto } from '@/features/posts/components/PostPhoto';
 import { usePost } from '@/features/posts/hooks';
 import { getDisplayAuthor } from '@/features/posts/schemas';
@@ -17,7 +21,9 @@ export default function PostDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const postId = typeof id === 'string' && id.length > 0 ? id : null;
+  const { activeCommunity, isAdmin } = useActiveCommunity();
   const postQuery = usePost(postId);
+  const updatesQuery = usePostUpdates(postId);
   const {
     vote,
     isVoting,
@@ -77,6 +83,12 @@ export default function PostDetailScreen() {
     }
 
     const displayAuthor = getDisplayAuthor(post);
+    const updates = updatesQuery.data ?? [];
+    const resolutionUpdate =
+      post.status === 'resolved'
+        ? [...updates].reverse().find((u) => Boolean(u.resolution_photo_path))
+        : undefined;
+    const showAdminLink = isAdmin && activeCommunity?.id === post.community_id;
 
     return (
       <View style={styles.detailStack}>
@@ -100,7 +112,14 @@ export default function PostDetailScreen() {
 
           <Text style={styles.body}>{post.body}</Text>
 
-          {post.photo_path ? <PostPhoto path={post.photo_path} aspectRatio={4 / 3} /> : null}
+          {resolutionUpdate?.resolution_photo_path ? (
+            <BeforeAfterCard
+              beforePhotoPath={post.photo_path}
+              afterPhotoPath={resolutionUpdate.resolution_photo_path}
+            />
+          ) : post.photo_path ? (
+            <PostPhoto path={post.photo_path} aspectRatio={4 / 3} />
+          ) : null}
 
           <View style={styles.footer}>
             <Chip label={CATEGORY_META[post.category].label} category={post.category} />
@@ -129,6 +148,16 @@ export default function PostDetailScreen() {
           ) : null}
         </Card>
 
+        {showAdminLink ? (
+          <Button
+            title="Open admin controls"
+            variant="secondary"
+            onPress={() =>
+              router.push({ pathname: '/(app)/admin/post/[id]', params: { id: post.id } })
+            }
+          />
+        ) : null}
+
         <Card style={styles.updatesCard}>
           <View style={styles.updatesHeader}>
             <Ionicons
@@ -137,12 +166,15 @@ export default function PostDetailScreen() {
               color={colors.primary}
               accessibilityElementsHidden
             />
-            <Text style={styles.updatesTitle}>Admin updates will appear here</Text>
+            <Text style={styles.updatesTitle}>Official updates</Text>
           </View>
-          <Text style={styles.updatesSubtitle}>
-            Official status changes, responses, and resolution photos from your community Admin will
-            be shown in this section.
-          </Text>
+          {updatesQuery.isLoading ? (
+            <Skeleton width="85%" height={16} />
+          ) : updatesQuery.isError ? (
+            <Text style={styles.updatesSubtitle}>{updatesQuery.error.userMessage}</Text>
+          ) : (
+            <UpdateTimeline updates={updates} />
+          )}
         </Card>
       </View>
     );

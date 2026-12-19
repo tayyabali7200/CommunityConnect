@@ -167,6 +167,62 @@ export type Database = {
           },
         ]
       }
+      post_updates: {
+        Row: {
+          admin_id: string
+          community_id: string
+          created_at: string
+          id: string
+          new_status: Database["public"]["Enums"]["post_status"]
+          note: string | null
+          post_id: string
+          resolution_photo_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          community_id: string
+          created_at?: string
+          id?: string
+          new_status: Database["public"]["Enums"]["post_status"]
+          note?: string | null
+          post_id: string
+          resolution_photo_path?: string | null
+        }
+        Update: {
+          admin_id?: string
+          community_id?: string
+          created_at?: string
+          id?: string
+          new_status?: Database["public"]["Enums"]["post_status"]
+          note?: string | null
+          post_id?: string
+          resolution_photo_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_updates_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_updates_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_updates_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       posts: {
         Row: {
           body: string
@@ -282,6 +338,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_update_post: {
+        Args: {
+          p_clear_urgency?: boolean
+          p_new_status: Database["public"]["Enums"]["post_status"]
+          p_note?: string
+          p_post_id: string
+          p_resolution_photo_path?: string
+          p_urgency?: Database["public"]["Enums"]["urgency_level"]
+        }
+        Returns: string
+      }
       cast_vote: {
         Args: { p_post_id: string; p_value: number }
         Returns: {
@@ -302,6 +369,59 @@ export type Database = {
           p_photo_path?: string
         }
         Returns: string
+      }
+      get_admin_post: {
+        Args: { p_post_id: string }
+        Returns: {
+          author_email: string
+          author_id: string
+          author_name: string
+          body: string
+          category: Database["public"]["Enums"]["post_category"]
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          photo_path: string
+          score: number
+          status: Database["public"]["Enums"]["post_status"]
+          urgency: Database["public"]["Enums"]["urgency_level"]
+        }[]
+      }
+      get_admin_queue: {
+        Args: {
+          p_community_id: string
+          p_filter?: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          author_email: string
+          author_id: string
+          author_name: string
+          body: string
+          category: Database["public"]["Enums"]["post_category"]
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          photo_path: string
+          score: number
+          status: Database["public"]["Enums"]["post_status"]
+          urgency: Database["public"]["Enums"]["urgency_level"]
+        }[]
+      }
+      get_community_updates: {
+        Args: { p_community_id: string; p_limit?: number; p_offset?: number }
+        Returns: {
+          created_at: string
+          new_status: Database["public"]["Enums"]["post_status"]
+          note: string
+          post_category: Database["public"]["Enums"]["post_category"]
+          post_id: string
+          post_photo_path: string
+          post_snippet: string
+          resolution_photo_path: string
+          update_id: string
+        }[]
       }
       get_feed: {
         Args: {
@@ -343,6 +463,17 @@ export type Database = {
           score: number
           status: Database["public"]["Enums"]["post_status"]
           urgency: Database["public"]["Enums"]["urgency_level"]
+        }[]
+      }
+      get_post_updates: {
+        Args: { p_post_id: string }
+        Returns: {
+          admin_name: string
+          created_at: string
+          id: string
+          new_status: Database["public"]["Enums"]["post_status"]
+          note: string
+          resolution_photo_path: string
         }[]
       }
       is_active_member: { Args: { cid: string }; Returns: boolean }

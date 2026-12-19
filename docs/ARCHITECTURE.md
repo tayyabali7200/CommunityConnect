@@ -52,4 +52,23 @@ All helper functions and RPCs are `SECURITY DEFINER` with `set search_path = ''`
 - **Feed & detail reads**: `get_feed` and `get_post` keep their exact Phase 5 signatures and anonymity rules (anonymous `author_name` remains `NULL` for everyone) and left-join the caller's own row in `votes` to populate `my_vote`.
 - **Optimistic UI & sorting**: `useVote(communityId)` optimistically updates every cached feed variant (`['feed', communityId, ...]`) and the post detail cache (`['post', postId]`), rolls back only the affected post on error, and reconciles with server-returned `{ score, my_vote }` without refetching whole feeds. `SortToggle` switches between `'new'` (default `"Newest"`) and `'top'` (`"Top Voted"`), combining with category filters and scrolling back to the top.
 
+## Admin Workflow and Status Rules (Phase 7)
+
+- **Official updates table (`post_updates`)**: Stores `post_id`, `community_id`, `admin_id`, `new_status`, `note` (<= 500 chars), optional `resolution_photo_path`, and `created_at`. Active members can `SELECT` rows for their community; direct client writes are revoked.
+- **Status transition state machine (`admin_update_post`)**:
+  - `pending` → `under_review` | `in_progress` | `resolved` | `rejected`
+  - `under_review` → `in_progress` | `resolved` | `rejected`
+  - `in_progress` → `resolved` | `rejected`
+  - `resolved` and `rejected` are final (no further updates).
+  - Note-only or urgency-only updates are allowed on non-final posts; no-op calls are rejected. Urgency-only changes update `posts.urgency` and return `NULL` without creating a `post_updates` row.
+  - Rejections require a non-empty note. Resolution photos are optional, allowed only when setting `resolved`, and must match `<community_id>/resolutions/<uuid>.jpg`.
+- **Resolution photos**: Stored in the private `post-photos` bucket. Only the community Admin can `INSERT` under `<community_id>/resolutions/`; `post_photos_select_active_member` was updated in `0005` so active members can read both `/posts/` and `/resolutions/` inside their own community folder (always regex-checked before casting the first segment to `uuid`).
+- **Member-facing updates**: `get_post_updates` (oldest first) powers the post detail `UpdateTimeline`, and `get_community_updates` (newest first, capped at 50, with 140-char `post_snippet`) powers the member `"Admin Actions & Updates"` tab with `BeforeAfterCard`.
+
+## What Admins Can See
+
+- **Admin-only identity RPCs (`get_admin_queue` and `get_admin_post`)**: Verify `is_community_admin` inside the `SECURITY DEFINER` function (raising `"Not allowed"` for non-admins or missing posts) and return real `author_id`, `author_name` (`profiles.full_name`), and `author_email` (`auth.users.email`), including on anonymous posts.
+- **Member anonymity remains intact**: No author identity is ever added to `posts`, `get_feed`, `get_post`, `get_post_updates`, or `get_community_updates`. Members continue to see `"Anonymous Member"` and `author_name = NULL` on anonymous posts.
+
+
 
