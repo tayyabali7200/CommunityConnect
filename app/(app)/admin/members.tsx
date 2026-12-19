@@ -109,6 +109,8 @@ export default function AdminMembersScreen() {
           <RefreshControl
             refreshing={membersQuery.isRefetching}
             onRefresh={() => void membersQuery.refetch()}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
           />
         }
         showsVerticalScrollIndicator={false}

@@ -1,5 +1,12 @@
-import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { colors, radii, spacing, TOUCH_TARGET_MIN } from '@/theme';
 
@@ -12,17 +19,32 @@ export interface CardProps {
 }
 
 export function Card({ children, onPress, accessibilityLabel, style, testID }: CardProps) {
+  const [pressScale] = useState(() => new Animated.Value(1));
+
+  const animateScale = (toValue: number) => {
+    Animated.spring(pressScale, {
+      toValue,
+      speed: 45,
+      bounciness: 4,
+      useNativeDriver: true,
+    }).start();
+  };
+
   if (onPress) {
     return (
-      <Pressable
-        testID={testID}
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        style={({ pressed }) => [styles.card, styles.pressable, pressed && styles.pressed, style]}
-      >
-        {children}
-      </Pressable>
+      <Animated.View style={{ transform: [{ scale: pressScale }] }}>
+        <Pressable
+          testID={testID}
+          onPress={onPress}
+          onPressIn={() => animateScale(0.985)}
+          onPressOut={() => animateScale(1)}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          style={({ pressed }) => [styles.card, styles.pressable, pressed && styles.pressed, style]}
+        >
+          {children}
+        </Pressable>
+      </Animated.View>
     );
   }
 

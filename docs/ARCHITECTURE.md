@@ -96,6 +96,13 @@ All helper functions and RPCs are `SECURITY DEFINER` with `set search_path = ''`
 - **Realtime & foreground fallback**: `RealtimeProvider` (inside `app/(app)/_layout.tsx`) subscribes to `postgres_changes` `INSERT` on `notifications` filtered by `user_id=eq.<id>`, invalidating notification, feed, post, updates, stats, and community caches as needed, displaying an auto-hiding `NotificationToast` (suppressed while the inbox is focused), and refetching unread count on `AppState` foreground resume.
 - **Limits**: In-app only — no remote push notifications or emails are sent (Expo Go does not support remote push without custom credentials/dev builds).
 
+## Performance & Polish (Phase 11)
+
+- **Batched signed photo URLs**: `prefetchPhotoUrls` (in `src/features/posts/hooks.ts`) fetches all uncached signed URLs for a loaded page in **one** `createSignedUrls` call inside `useFeed`, `useAdminQueue`, and `useCommunityUpdates`, seeding each `['post-photo-url', path]` cache entry (~50 min staleTime) so `PostPhoto` and `BeforeAfterCard` avoid N+1 network requests.
+- **List rendering**: `PostCard`, `AdminQueueRow`, and `NotificationItem` are wrapped in `React.memo` with a short fade-in animation. `FlatList`s use stable `useCallback` handlers, module-level separators, `initialNumToRender={8}`, `maxToRenderPerBatch={8}`, `windowSize={7}`, and primary-colored `RefreshControl` indicators.
+- **WCAG AA contrast**: Darkened `textSecondary`, `danger`, `pending`, `inProgress`, `resolved`, `rejected`, `water_power`, `cleanliness`, and `infrastructure` solid tokens in `src/theme/colors.ts` so all text/tint combinations achieve `>= 5.1:1` contrast (AA requires `4.5:1`).
+
+
 
 
 

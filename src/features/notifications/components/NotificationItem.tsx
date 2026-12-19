@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useState, type ComponentProps } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   type NotificationItem as NotificationRecord,
@@ -47,48 +47,61 @@ function getIconConfig(type: NotificationType): {
   }
 }
 
-export function NotificationItem({ notification, onPress }: NotificationItemProps) {
+function NotificationItemInner({ notification, onPress }: NotificationItemProps) {
   const isUnread = notification.read_at === null;
   const iconConfig = getIconConfig(notification.type);
+  const [fadeOpacity] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    Animated.timing(fadeOpacity, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [fadeOpacity]);
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${isUnread ? 'Unread: ' : ''}${notification.message}`}
-      style={({ pressed }) => [
-        styles.container,
-        isUnread && styles.unreadContainer,
-        pressed && styles.pressed,
-      ]}
-    >
-      <View style={[styles.iconCircle, { backgroundColor: iconConfig.bg }]}>
-        <Ionicons
-          name={iconConfig.name}
-          size={20}
-          color={iconConfig.fg}
-          accessibilityElementsHidden
-        />
-      </View>
-
-      <View style={styles.body}>
-        <Text style={[styles.message, isUnread && styles.messageUnread]}>
-          {notification.message}
-        </Text>
-        <View style={styles.metaRow}>
-          {notification.community_name ? (
-            <Text style={styles.metaText} numberOfLines={1}>
-              {notification.community_name}
-            </Text>
-          ) : null}
-          <Text style={styles.metaText}>{timeAgo(notification.created_at)}</Text>
+    <Animated.View style={{ opacity: fadeOpacity }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${isUnread ? 'Unread: ' : ''}${notification.message}`}
+        style={({ pressed }) => [
+          styles.container,
+          isUnread && styles.unreadContainer,
+          pressed && styles.pressed,
+        ]}
+      >
+        <View style={[styles.iconCircle, { backgroundColor: iconConfig.bg }]}>
+          <Ionicons
+            name={iconConfig.name}
+            size={20}
+            color={iconConfig.fg}
+            accessibilityElementsHidden
+          />
         </View>
-      </View>
 
-      {isUnread ? <View testID="notification-unread-dot" style={styles.unreadDot} /> : null}
-    </Pressable>
+        <View style={styles.body}>
+          <Text style={[styles.message, isUnread && styles.messageUnread]}>
+            {notification.message}
+          </Text>
+          <View style={styles.metaRow}>
+            {notification.community_name ? (
+              <Text style={styles.metaText} numberOfLines={1}>
+                {notification.community_name}
+              </Text>
+            ) : null}
+            <Text style={styles.metaText}>{timeAgo(notification.created_at)}</Text>
+          </View>
+        </View>
+
+        {isUnread ? <View testID="notification-unread-dot" style={styles.unreadDot} /> : null}
+      </Pressable>
+    </Animated.View>
   );
 }
+
+export const NotificationItem = memo(NotificationItemInner);
 
 const styles = StyleSheet.create({
   container: {

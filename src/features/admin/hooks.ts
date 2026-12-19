@@ -25,6 +25,7 @@ import {
   type PostUpdateItem,
   type QueueFilter,
 } from '@/features/admin/schemas';
+import { prefetchPhotoUrls } from '@/features/posts/hooks';
 import { type AppError } from '@/lib/errors';
 
 export function useAdminQueue(
@@ -32,15 +33,23 @@ export function useAdminQueue(
   filter: QueueFilter,
   enabled: boolean = true,
 ) {
+  const queryClient = useQueryClient();
+
   return useInfiniteQuery<AdminQueueItem[], AppError>({
     queryKey: ['admin-queue', communityId, filter],
-    queryFn: ({ pageParam }) =>
-      getAdminQueue({
+    queryFn: async ({ pageParam }) => {
+      const page = await getAdminQueue({
         communityId: communityId!,
         filter,
         limit: ADMIN_QUEUE_PAGE_SIZE,
         offset: typeof pageParam === 'number' ? pageParam : 0,
-      }),
+      });
+      await prefetchPhotoUrls(
+        queryClient,
+        page.map((item) => item.photo_path),
+      );
+      return page;
+    },
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => {
       if (lastPage.length < ADMIN_QUEUE_PAGE_SIZE) {
@@ -69,14 +78,22 @@ export function usePostUpdates(postId: string | null) {
 }
 
 export function useCommunityUpdates(communityId: string | null, enabled: boolean = true) {
+  const queryClient = useQueryClient();
+
   return useInfiniteQuery<CommunityUpdateItem[], AppError>({
     queryKey: ['community-updates', communityId],
-    queryFn: ({ pageParam }) =>
-      getCommunityUpdates(
+    queryFn: async ({ pageParam }) => {
+      const page = await getCommunityUpdates(
         communityId!,
         COMMUNITY_UPDATES_PAGE_SIZE,
         typeof pageParam === 'number' ? pageParam : 0,
-      ),
+      );
+      await prefetchPhotoUrls(
+        queryClient,
+        page.flatMap((item) => [item.post_photo_path, item.resolution_photo_path]),
+      );
+      return page;
+    },
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => {
       if (lastPage.length < COMMUNITY_UPDATES_PAGE_SIZE) {
