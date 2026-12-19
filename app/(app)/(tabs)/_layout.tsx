@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
 import { CommunitySwitcher } from '@/features/communities/components/CommunitySwitcher';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { colors, typography } from '@/theme';
 
 export default function TabsLayout() {
@@ -27,6 +28,7 @@ export default function TabsLayout() {
           ...typography.variants.heading,
           color: colors.textPrimary,
         },
+        headerRight: () => <NotificationBell />,
       }}
     >
       <Tabs.Screen
