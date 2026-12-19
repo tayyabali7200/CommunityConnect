@@ -85,6 +85,18 @@ All helper functions and RPCs are `SECURITY DEFINER` with `set search_path = ''`
 - **`admin_delete_post(p_post_id)`**: Admin only. Collects the post's `photo_path` and every non-null `resolution_photo_path` from `post_updates` before deleting the post (cascading to `post_authors`, `votes`, and `post_updates`) and returns those storage paths to the client without touching `storage.objects`.
 - **Storage cleanup**: A `DELETE` policy (`post_photos_delete_admin`) on `storage.objects` lets only the community's active Admin delete objects matching `<community_id>/(posts|resolutions)/<file>.jpg` (regex validated before UUID cast). The client removes returned paths after the RPC succeeds; storage removal failures surface a warning without logging paths or reverting the DB deletion.
 
+## Notifications (Phase 9)
+
+- **Recipients & anonymity**:
+  - On `post_updates` INSERT (`notify_on_post_update` trigger): notifies the post's author (looked up from `post_authors`, even when anonymous — sent only to that author) **and** every active member who upvoted (`votes.value = 1`). Never notifies the acting Admin, downvoters, non-voters, or removed/pending members. Deduplicated to one row per person even if the author upvoted their own post. Messages contain no author names, emails, or anonymity flags.
+  - On `memberships` UPDATE (`pending → active`): inserts `membership_approved`.
+  - On `memberships` DELETE (`role = 'member'`): inserts `membership_removed` (declined wording if old status was `pending`, removed wording if `active`).
+  - Triggers guard inserts with `EXISTS` checks on `profiles` and `communities` so cascading deletes never fail.
+- **RLS & RPCs**: `public.notifications` is added to the `supabase_realtime` publication with `SELECT`-only RLS (`user_id = (select auth.uid())`) and no direct client writes. `get_notifications`, `get_unread_count`, `mark_notification_read`, and `mark_all_notifications_read` operate strictly on the caller's rows.
+- **Realtime & foreground fallback**: `RealtimeProvider` (inside `app/(app)/_layout.tsx`) subscribes to `postgres_changes` `INSERT` on `notifications` filtered by `user_id=eq.<id>`, invalidating notification, feed, post, updates, stats, and community caches as needed, displaying an auto-hiding `NotificationToast` (suppressed while the inbox is focused), and refetching unread count on `AppState` foreground resume.
+- **Limits**: In-app only — no remote push notifications or emails are sent (Expo Go does not support remote push without custom credentials/dev builds).
+
+
 
 
 
