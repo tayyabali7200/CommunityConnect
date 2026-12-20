@@ -312,6 +312,7 @@ export type Database = {
           category: Database["public"]["Enums"]["post_category"]
           community_id: string
           created_at: string
+          custom_category: string | null
           id: string
           is_anonymous: boolean
           photo_path: string | null
@@ -326,6 +327,7 @@ export type Database = {
           category: Database["public"]["Enums"]["post_category"]
           community_id: string
           created_at?: string
+          custom_category?: string | null
           id?: string
           is_anonymous?: boolean
           photo_path?: string | null
@@ -339,6 +341,7 @@ export type Database = {
           category?: Database["public"]["Enums"]["post_category"]
           community_id?: string
           created_at?: string
+          custom_category?: string | null
           id?: string
           is_anonymous?: boolean
           photo_path?: string | null
@@ -457,6 +460,7 @@ export type Database = {
           p_body: string
           p_category: Database["public"]["Enums"]["post_category"]
           p_community_id: string
+          p_custom_category?: string
           p_is_anonymous?: boolean
           p_photo_path?: string
         }
@@ -471,6 +475,7 @@ export type Database = {
           body: string
           category: Database["public"]["Enums"]["post_category"]
           created_at: string
+          custom_category: string
           id: string
           is_anonymous: boolean
           photo_path: string
@@ -493,6 +498,7 @@ export type Database = {
           body: string
           category: Database["public"]["Enums"]["post_category"]
           created_at: string
+          custom_category: string
           id: string
           is_anonymous: boolean
           photo_path: string
@@ -517,6 +523,7 @@ export type Database = {
           new_status: Database["public"]["Enums"]["post_status"]
           note: string
           post_category: Database["public"]["Enums"]["post_category"]
+          post_custom_category: string
           post_id: string
           post_photo_path: string
           post_snippet: string
@@ -538,6 +545,7 @@ export type Database = {
           category: Database["public"]["Enums"]["post_category"]
           community_id: string
           created_at: string
+          custom_category: string
           id: string
           is_anonymous: boolean
           is_mine: boolean
@@ -580,6 +588,7 @@ export type Database = {
           category: Database["public"]["Enums"]["post_category"]
           community_id: string
           created_at: string
+          custom_category: string
           id: string
           is_anonymous: boolean
           is_mine: boolean

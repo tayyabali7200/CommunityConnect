@@ -19,6 +19,7 @@ function RootNavigator() {
   const router = useRouter();
   const { session, isLoading } = useSession();
   const [splashFinished, setSplashFinished] = useState(false);
+  const [splashUnmounted, setSplashUnmounted] = useState(false);
   const hasInitialRouted = useRef(false);
 
   const handleSplashReady = useCallback(() => {
@@ -27,6 +28,10 @@ function RootNavigator() {
 
   const handleSplashFinish = useCallback(() => {
     setSplashFinished(true);
+  }, []);
+
+  const handleSplashExitComplete = useCallback(() => {
+    setSplashUnmounted(true);
   }, []);
 
   useEffect(() => {
@@ -38,14 +43,19 @@ function RootNavigator() {
     router.replace(session ? '/(app)/(tabs)/feed' : '/(auth)/login');
   }, [isLoading, router, session, splashFinished]);
 
-  const showSplash = !splashFinished || isLoading;
+  const isExitingSplash = splashFinished && !isLoading;
 
   return (
     <>
-      <StatusBar style={showSplash ? 'light' : 'dark'} />
+      <StatusBar style={splashUnmounted ? 'dark' : 'light'} />
       <Stack screenOptions={{ headerShown: false }} />
-      {showSplash ? (
-        <AnimatedSplash onReady={handleSplashReady} onFinish={handleSplashFinish} />
+      {!splashUnmounted ? (
+        <AnimatedSplash
+          onReady={handleSplashReady}
+          onFinish={handleSplashFinish}
+          isExiting={isExitingSplash}
+          onExitComplete={handleSplashExitComplete}
+        />
       ) : null}
     </>
   );

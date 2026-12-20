@@ -11,20 +11,20 @@ Build an installable Android APK for testing with **EAS Build** (`eas.json` is p
 
 1. **Log in to Expo / EAS:**
    ```powershell
-   npx eas-cli login
+   npx.cmd eas-cli login
    ```
 2. **Initialize / link the EAS project (adds `extra.eas.projectId` to `app.json`):**
    ```powershell
-   npx eas-cli init
+   npx.cmd eas-cli init
    ```
 3. **Set environment variables for the `preview` profile:**
    ```powershell
-   npx eas-cli env:create --name EXPO_PUBLIC_SUPABASE_URL --value "<your-supabase-url>" --environment preview --visibility plaintext
-   npx eas-cli env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "<your-supabase-anon-key>" --environment preview --visibility plaintext
+   npx.cmd eas-cli env:set --name EXPO_PUBLIC_SUPABASE_URL --value "<your-supabase-url>" --environment preview --visibility plaintext
+   npx.cmd eas-cli env:set --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "<your-supabase-anon-key>" --environment preview --visibility plaintext
    ```
 4. **Build the preview Android APK:**
    ```powershell
-   npx eas-cli build --platform android --profile preview
+   npx.cmd eas-cli build --platform android --profile preview
    ```
    Wait for the cloud build to finish; EAS prints a download URL and QR code.
 5. **Install on your Android phone:**

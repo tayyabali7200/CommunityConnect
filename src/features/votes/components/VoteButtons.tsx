@@ -158,20 +158,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerTint,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.72,
   },
   disabled: {
     opacity: 0.55,
   },
   scoreWrap: {
-    minWidth: 28,
+    minWidth: 30,
     paddingHorizontal: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },
   scoreText: {
     ...typography.variants.caption,
+    fontSize: 13,
     fontWeight: typography.weights.bold,
+    fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
   },
   scoreUp: {

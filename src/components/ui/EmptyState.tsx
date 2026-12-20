@@ -26,8 +26,10 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <View testID={testID} style={[styles.container, style]}>
-      <View style={styles.iconCircle}>
-        <Ionicons name={icon} size={28} color={colors.primary} accessibilityElementsHidden />
+      <View style={styles.iconHalo}>
+        <View style={styles.iconCircle}>
+          <Ionicons name={icon} size={28} color={colors.primary} accessibilityElementsHidden />
+        </View>
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
@@ -46,14 +48,24 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xxl,
     gap: spacing.sm,
   },
-  iconCircle: {
-    width: 56,
-    height: 56,
+  iconHalo: {
+    width: 76,
+    height: 76,
     borderRadius: radii.full,
     backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
+  },
+  iconCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: radii.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primaryRing,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
     ...typography.variants.heading,

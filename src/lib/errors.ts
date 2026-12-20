@@ -165,6 +165,13 @@ export function toAppError(error: unknown): AppError {
     );
   }
 
+  if (message.includes('custom category must be between 2 and 30')) {
+    return new AppError(
+      'INVALID_CUSTOM_CATEGORY',
+      'Custom category must be between 2 and 30 characters.',
+    );
+  }
+
   if (
     code === 'email_not_confirmed' ||
     message.includes('email not confirmed') ||

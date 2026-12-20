@@ -15,6 +15,7 @@ export interface CreatePostParams {
   communityId: string;
   body: string;
   category: CategoryKey;
+  customCategory?: string | null;
   isAnonymous: boolean;
   photoUri?: string | null;
 }
@@ -41,6 +42,7 @@ export async function createPost(params: CreatePostParams): Promise<string> {
       p_category: params.category,
       p_photo_path: uploadedPath ?? undefined,
       p_is_anonymous: params.isAnonymous,
+      p_custom_category: params.customCategory ?? undefined,
     });
 
     if (error) {

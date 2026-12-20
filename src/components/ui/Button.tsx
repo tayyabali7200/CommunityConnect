@@ -9,7 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
+import { colors, elevation, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
@@ -91,21 +91,23 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: TOUCH_TARGET_MIN,
-    paddingHorizontal: spacing.base,
+    minHeight: TOUCH_TARGET_MIN + 2,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderRadius: radii.md,
+    borderRadius: radii.md + 2,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
   },
   primary: {
     backgroundColor: colors.primary,
+    ...elevation.button,
   },
   secondary: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
+    ...elevation.none,
   },
   ghost: {
     backgroundColor: 'transparent',

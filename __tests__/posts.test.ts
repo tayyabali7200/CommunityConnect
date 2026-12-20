@@ -1,5 +1,9 @@
 import {
   createPostSchema,
+  CUSTOM_CATEGORY_MAX,
+  CUSTOM_CATEGORY_MIN,
+  customCategorySchema,
+  getCategoryLabel,
   getDisplayAuthor,
   POST_BODY_MAX,
   POST_BODY_MIN,
@@ -42,6 +46,40 @@ describe('post schemas', () => {
       isAnonymous: true,
     });
     expect(result.success).toBe(true);
+
+    const withCustom = createPostSchema.safeParse({
+      body: 'Elevator in Tower B has been stuck since morning.',
+      category: 'general',
+      customCategory: '  Elevator  ',
+      isAnonymous: false,
+    });
+    expect(withCustom.success).toBe(true);
+    if (withCustom.success) {
+      expect(withCustom.data.customCategory).toBe('Elevator');
+    }
+  });
+
+  it('validates customCategorySchema length and trimming', () => {
+    expect(customCategorySchema.safeParse('a'.repeat(CUSTOM_CATEGORY_MIN)).success).toBe(true);
+    expect(customCategorySchema.safeParse('b'.repeat(CUSTOM_CATEGORY_MAX)).success).toBe(true);
+    expect(customCategorySchema.safeParse('  Wi-Fi  ').success).toBe(true);
+    expect(customCategorySchema.safeParse('').success).toBe(false);
+    expect(customCategorySchema.safeParse('   ').success).toBe(false);
+    expect(customCategorySchema.safeParse('a').success).toBe(false);
+    expect(customCategorySchema.safeParse('x'.repeat(CUSTOM_CATEGORY_MAX + 1)).success).toBe(false);
+  });
+});
+
+describe('getCategoryLabel', () => {
+  it('returns trimmed custom category when provided', () => {
+    expect(getCategoryLabel('general', 'Parking')).toBe('Parking');
+    expect(getCategoryLabel('general', '  Elevator  ')).toBe('Elevator');
+  });
+
+  it('falls back to built-in category label when custom category is absent or blank', () => {
+    expect(getCategoryLabel('security', null)).toBe('Security');
+    expect(getCategoryLabel('general', undefined)).toBe('General');
+    expect(getCategoryLabel('cleanliness', '   ')).toBe('Cleanliness');
   });
 });
 

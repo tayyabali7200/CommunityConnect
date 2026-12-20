@@ -21,11 +21,11 @@ import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvid
 import { BeforeAfterCard } from '@/features/posts/components/BeforeAfterCard';
 import { PostPhoto } from '@/features/posts/components/PostPhoto';
 import { usePost } from '@/features/posts/hooks';
-import { getDisplayAuthor } from '@/features/posts/schemas';
+import { getCategoryLabel, getDisplayAuthor } from '@/features/posts/schemas';
 import { normalizeMyVote } from '@/features/votes/applyVote';
 import { VoteButtons } from '@/features/votes/components/VoteButtons';
 import { useVote } from '@/features/votes/hooks';
-import { CATEGORY_META, colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
+import { colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
 import { timeAgo } from '@/utils/timeAgo';
 
 export default function PostDetailScreen() {
@@ -128,6 +128,7 @@ export default function PostDetailScreen() {
     }
 
     const displayAuthor = getDisplayAuthor(post);
+    const categoryLabel = getCategoryLabel(post.category, post.custom_category);
     const updates = updatesQuery.data ?? [];
     const resolutionUpdate =
       post.status === 'resolved'
@@ -167,7 +168,7 @@ export default function PostDetailScreen() {
           ) : null}
 
           <View style={styles.footer}>
-            <Chip label={CATEGORY_META[post.category].label} category={post.category} />
+            <Chip label={categoryLabel} category={post.category} />
             <VoteButtons
               score={post.score}
               myVote={normalizeMyVote(post.my_vote)}

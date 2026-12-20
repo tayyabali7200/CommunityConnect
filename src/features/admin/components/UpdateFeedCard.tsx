@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card, Chip, StatusBadge } from '@/components/ui';
 import { type CommunityUpdateItem } from '@/features/admin/schemas';
 import { BeforeAfterCard } from '@/features/posts/components/BeforeAfterCard';
-import { CATEGORY_META, colors, spacing, typography } from '@/theme';
+import { getCategoryLabel } from '@/features/posts/schemas';
+import { colors, spacing, typography } from '@/theme';
 import { timeAgo } from '@/utils/timeAgo';
 
 export interface UpdateFeedCardProps {
@@ -13,11 +14,12 @@ export interface UpdateFeedCardProps {
 
 export function UpdateFeedCard({ item, onPress }: UpdateFeedCardProps) {
   const showBeforeAfter = item.new_status === 'resolved' && Boolean(item.resolution_photo_path);
+  const categoryLabel = getCategoryLabel(item.post_category, item.post_custom_category);
 
   return (
     <Card
       onPress={onPress}
-      accessibilityLabel={`Official update for ${CATEGORY_META[item.post_category].label} report`}
+      accessibilityLabel={`Official update for ${categoryLabel} report`}
       style={styles.card}
     >
       <View style={styles.topRow}>
@@ -31,7 +33,7 @@ export function UpdateFeedCard({ item, onPress }: UpdateFeedCardProps) {
         <Text style={styles.snippet} numberOfLines={3}>
           {item.post_snippet}
         </Text>
-        <Chip label={CATEGORY_META[item.post_category].label} category={item.post_category} />
+        <Chip label={categoryLabel} category={item.post_category} />
       </View>
 
       {showBeforeAfter && item.resolution_photo_path ? (

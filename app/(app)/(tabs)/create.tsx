@@ -20,12 +20,22 @@ import { PhotoPicker } from '@/features/posts/components/PhotoPicker';
 import { useCreatePost } from '@/features/posts/hooks';
 import {
   createPostSchema,
+  CUSTOM_CATEGORY_MAX,
+  CUSTOM_CATEGORY_MIN,
   POST_BODY_MAX,
   POST_BODY_MIN,
   POST_CATEGORIES,
 } from '@/features/posts/schemas';
 import { AppError } from '@/lib/errors';
-import { CATEGORY_META, colors, radii, spacing, typography, type CategoryKey } from '@/theme';
+import {
+  CATEGORY_META,
+  colors,
+  radii,
+  spacing,
+  TOUCH_TARGET_MIN,
+  typography,
+  type CategoryKey,
+} from '@/theme';
 
 const DEFAULT_CATEGORY: CategoryKey = 'general';
 
@@ -39,6 +49,9 @@ export default function CreatePostScreen() {
   const [body, setBody] = useState('');
   const [bodyTouched, setBodyTouched] = useState(false);
   const [category, setCategory] = useState<CategoryKey>(DEFAULT_CATEGORY);
+  const [isOtherCategory, setIsOtherCategory] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
+  const [customCategoryTouched, setCustomCategoryTouched] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -61,10 +74,20 @@ export default function CreatePostScreen() {
   }
 
   const trimmedLength = body.trim().length;
-  const parsed = createPostSchema.safeParse({ body, category, isAnonymous });
+  const trimmedCustomLength = customCategory.trim().length;
+  const parsed = createPostSchema.safeParse({
+    body,
+    category: isOtherCategory ? 'general' : category,
+    customCategory: isOtherCategory ? customCategory : undefined,
+    isAnonymous,
+  });
   const bodyError =
     bodyTouched && !parsed.success
       ? parsed.error.issues.find((issue) => issue.path[0] === 'body')?.message
+      : undefined;
+  const customCategoryError =
+    isOtherCategory && customCategoryTouched && !parsed.success
+      ? parsed.error.issues.find((issue) => issue.path[0] === 'customCategory')?.message
       : undefined;
   const isBusy = createPost.isPending;
   const canSubmit = parsed.success && !isBusy;
@@ -73,6 +96,9 @@ export default function CreatePostScreen() {
     setBody('');
     setBodyTouched(false);
     setCategory(DEFAULT_CATEGORY);
+    setIsOtherCategory(false);
+    setCustomCategory('');
+    setCustomCategoryTouched(false);
     setPhotoUri(null);
     setIsAnonymous(false);
   };
@@ -80,6 +106,7 @@ export default function CreatePostScreen() {
   const handleSubmit = async () => {
     if (submittingRef.current || isBusy) return;
     setBodyTouched(true);
+    if (isOtherCategory) setCustomCategoryTouched(true);
     setSubmitError(null);
     setSuccessMessage(null);
 
@@ -94,6 +121,7 @@ export default function CreatePostScreen() {
         communityId: targetCommunityId,
         body: parsed.data.body,
         category: parsed.data.category,
+        customCategory: parsed.data.customCategory,
         isAnonymous: parsed.data.isAnonymous,
         photoUri,
       });
@@ -193,11 +221,75 @@ export default function CreatePostScreen() {
                   key={item}
                   label={CATEGORY_META[item].label}
                   category={item}
-                  selected={category === item}
-                  onPress={isBusy ? undefined : () => setCategory(item)}
+                  selected={!isOtherCategory && category === item}
+                  onPress={
+                    isBusy
+                      ? undefined
+                      : () => {
+                          setIsOtherCategory(false);
+                          setCustomCategory('');
+                          setCustomCategoryTouched(false);
+                          setCategory(item);
+                        }
+                  }
                 />
               ))}
+              <Chip
+                label="Other"
+                selected={isOtherCategory}
+                onPress={
+                  isBusy
+                    ? undefined
+                    : () => {
+                        setIsOtherCategory(true);
+                        setCategory('general');
+                        if (submitError) setSubmitError(null);
+                      }
+                }
+              />
             </View>
+            {isOtherCategory ? (
+              <View style={styles.customCategoryField}>
+                <View style={styles.labelRow}>
+                  <Text style={styles.label}>Custom category</Text>
+                  <Text
+                    style={[
+                      styles.counter,
+                      trimmedCustomLength > 0 &&
+                        trimmedCustomLength < CUSTOM_CATEGORY_MIN &&
+                        styles.counterError,
+                    ]}
+                  >
+                    {trimmedCustomLength}/{CUSTOM_CATEGORY_MAX}
+                  </Text>
+                </View>
+                <TextInput
+                  value={customCategory}
+                  onChangeText={(text) => {
+                    setCustomCategory(text);
+                    if (submitError) setSubmitError(null);
+                    if (successMessage) setSuccessMessage(null);
+                  }}
+                  onBlur={() => setCustomCategoryTouched(true)}
+                  placeholder="e.g. Parking, Elevator, Wi-Fi"
+                  placeholderTextColor={colors.textSecondary}
+                  maxLength={CUSTOM_CATEGORY_MAX}
+                  editable={!isBusy}
+                  returnKeyType="done"
+                  accessibilityLabel="Custom category"
+                  style={[styles.input, customCategoryError ? styles.textareaError : undefined]}
+                />
+                {customCategoryError ? (
+                  <Text style={styles.fieldError} accessibilityRole="alert">
+                    {customCategoryError}
+                  </Text>
+                ) : (
+                  <Text style={styles.helper}>
+                    Between {CUSTOM_CATEGORY_MIN} and {CUSTOM_CATEGORY_MAX} characters.
+                  </Text>
+                )}
+              </View>
+            ) : null}
           </View>
 
           <PhotoPicker uri={photoUri} disabled={isBusy} onChange={setPhotoUri} />
@@ -297,6 +389,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  customCategoryField: {
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  input: {
+    minHeight: TOUCH_TARGET_MIN,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    ...typography.variants.body,
+    color: colors.textPrimary,
   },
   divider: {
     height: 1,
