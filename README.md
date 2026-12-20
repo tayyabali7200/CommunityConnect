@@ -15,7 +15,23 @@ A cross-platform mobile app for apartments, neighborhoods, colleges, and civic g
 [![Tests](https://img.shields.io/badge/Tests-89%20passing-166534)](docs/TESTING.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4338CA)](LICENSE)
 
+<br />
+
+[![Download Android APK (v1.0.1)](https://img.shields.io/badge/Download%20Android%20APK-v1.0.1-4338CA?style=for-the-badge&logo=android&logoColor=white)](https://expo.dev/accounts/tayyabali7200/projects/communityconnect/builds/6101165c-faf5-4964-84ed-0788b2ed8104)
+
 </div>
+
+---
+
+## Download the App (Android)
+
+Want to try **CommunityConnect v1.0.1** right away on your Android phone without setting up a dev environment?
+
+1. Open the **[CommunityConnect v1.0.1 Android Build](https://expo.dev/accounts/tayyabali7200/projects/communityconnect/builds/6101165c-faf5-4964-84ed-0788b2ed8104)** on your phone (or scan its QR code).
+2. Tap **Download / Install** to save the `.apk` file.
+3. Open the downloaded `.apk`, allow **"Install unknown apps"** for your browser if prompted, and tap **Install**.
+
+> **Note:** This is a preview `.apk` connected directly to the live Supabase backend. *iOS users:* run locally via **Expo Go** using the setup steps below.
 
 ---
 
