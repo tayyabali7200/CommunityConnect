@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radii, spacing, TOUCH_TARGET_MIN } from '@/theme';
+import { colors, elevation, radii, spacing, TOUCH_TARGET_MIN } from '@/theme';
 
 export interface CardProps {
   children: ReactNode;
@@ -60,13 +60,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radii.lg,
+    borderRadius: radii.lg + 2,
     padding: spacing.base,
+    ...elevation.card,
   },
   pressable: {
     minHeight: TOUCH_TARGET_MIN,
   },
   pressed: {
-    opacity: 0.9,
+    opacity: 0.94,
   },
 });

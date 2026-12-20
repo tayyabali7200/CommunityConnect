@@ -42,6 +42,7 @@ export interface AdminQueueItem {
   id: string;
   body: string;
   category: CategoryKey;
+  custom_category?: string | null;
   photo_path: string | null;
   is_anonymous: boolean;
   status: PostStatus;
@@ -71,6 +72,7 @@ export interface CommunityUpdateItem {
   created_at: string;
   post_snippet: string;
   post_category: CategoryKey;
+  post_custom_category?: string | null;
   post_photo_path: string | null;
 }
 

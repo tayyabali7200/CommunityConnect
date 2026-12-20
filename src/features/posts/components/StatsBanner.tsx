@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Card, Skeleton } from '@/components/ui';
@@ -11,8 +12,25 @@ export interface StatsBannerViewProps {
 }
 
 export function StatsBannerView({ stats }: StatsBannerViewProps) {
+  const progressRatio = Math.max(0, Math.min(100, stats.resolved_percent));
+
   return (
     <Card style={styles.card}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerLabelRow}>
+          <Ionicons
+            name="analytics-outline"
+            size={15}
+            color={colors.primary}
+            accessibilityElementsHidden
+          />
+          <Text style={styles.headerTitle}>Community health</Text>
+        </View>
+        <View style={styles.progressTrack} accessibilityElementsHidden>
+          <View style={[styles.progressFill, { width: `${progressRatio}%` }]} />
+        </View>
+      </View>
+
       <View style={styles.row}>
         <View style={styles.tile}>
           <Text style={styles.value} accessibilityLabel={`Issues reported: ${stats.total_issues}`}>
@@ -59,6 +77,10 @@ export function StatsBanner({ communityId }: StatsBannerProps) {
   if (statsQuery.isLoading || !statsQuery.data) {
     return (
       <Card style={styles.card}>
+        <View style={styles.headerRow}>
+          <Skeleton width={112} height={12} />
+          <Skeleton width={88} height={6} borderRadius={radii.full} />
+        </View>
         <View style={styles.row}>
           <View style={styles.tile}>
             <Skeleton width={40} height={22} />
@@ -85,8 +107,39 @@ export function StatsBanner({ communityId }: StatsBannerProps) {
 const styles = StyleSheet.create({
   card: {
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radii.lg,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.lg + 2,
+    gap: spacing.sm + 2,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xs,
+  },
+  headerLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  headerTitle: {
+    ...typography.variants.overline,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+  },
+  progressTrack: {
+    flex: 1,
+    maxWidth: 110,
+    height: 6,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceMuted,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: radii.full,
+    backgroundColor: colors.status.resolved.solid,
   },
   row: {
     flexDirection: 'row',
@@ -102,11 +155,13 @@ const styles = StyleSheet.create({
   divider: {
     width: 1,
     height: 36,
-    backgroundColor: colors.border,
+    backgroundColor: colors.divider,
   },
   value: {
     ...typography.variants.heading,
+    fontSize: 19,
     fontWeight: typography.weights.bold,
+    fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
   },
   resolvedValue: {
@@ -114,6 +169,7 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.variants.caption,
+    fontSize: 11,
     color: colors.textSecondary,
     textAlign: 'center',
   },

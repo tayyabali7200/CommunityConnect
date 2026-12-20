@@ -1,11 +1,41 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { type ComponentProps } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CommunitySwitcher } from '@/features/communities/components/CommunitySwitcher';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
-import { colors, typography } from '@/theme';
+import { colors, elevation, radii, typography } from '@/theme';
+
+type IoniconName = ComponentProps<typeof Ionicons>['name'];
+
+function TabIcon({
+  focused,
+  activeName,
+  inactiveName,
+  size,
+}: {
+  focused: boolean;
+  activeName: IoniconName;
+  inactiveName: IoniconName;
+  size: number;
+}) {
+  return (
+    <View style={[styles.iconPill, focused && styles.iconPillActive]}>
+      <Ionicons
+        name={focused ? activeName : inactiveName}
+        size={size - 2}
+        color={focused ? colors.primary : colors.textSecondary}
+      />
+    </View>
+  );
+}
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, 8);
+
   return (
     <Tabs
       screenOptions={{
@@ -14,14 +44,24 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          borderTopWidth: 1,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: 62 + bottomPadding,
+          paddingTop: 6,
+          paddingBottom: bottomPadding,
+          ...elevation.header,
+        },
+        tabBarItemStyle: {
+          gap: 2,
         },
         tabBarLabelStyle: {
           ...typography.variants.caption,
+          fontSize: 11,
           fontWeight: typography.weights.semibold,
         },
         headerStyle: {
           backgroundColor: colors.surface,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.border,
         },
         headerShadowVisible: false,
         headerTitleStyle: {
@@ -38,10 +78,11 @@ export default function TabsLayout() {
           tabBarLabel: 'Feed',
           headerTitle: () => <CommunitySwitcher />,
           tabBarIcon: ({ size, focused }) => (
-            <Ionicons
-              name={focused ? 'newspaper' : 'newspaper-outline'}
+            <TabIcon
+              focused={focused}
+              activeName="newspaper"
+              inactiveName="newspaper-outline"
               size={size}
-              color={focused ? colors.primary : colors.textSecondary}
             />
           ),
         }}
@@ -50,13 +91,14 @@ export default function TabsLayout() {
         name="create"
         options={{
           title: 'Create Post',
-          tabBarLabel: 'Create Post',
+          tabBarLabel: 'Report',
           headerTitle: () => <CommunitySwitcher />,
           tabBarIcon: ({ size, focused }) => (
-            <Ionicons
-              name={focused ? 'add-circle' : 'add-circle-outline'}
+            <TabIcon
+              focused={focused}
+              activeName="add-circle"
+              inactiveName="add-circle-outline"
               size={size}
-              color={focused ? colors.primary : colors.textSecondary}
             />
           ),
         }}
@@ -65,13 +107,14 @@ export default function TabsLayout() {
         name="admin-actions"
         options={{
           title: 'Admin Actions',
-          tabBarLabel: 'Admin Actions',
+          tabBarLabel: 'Actions',
           headerTitle: () => <CommunitySwitcher />,
           tabBarIcon: ({ size, focused }) => (
-            <Ionicons
-              name={focused ? 'shield-checkmark' : 'shield-checkmark-outline'}
+            <TabIcon
+              focused={focused}
+              activeName="shield-checkmark"
+              inactiveName="shield-checkmark-outline"
               size={size}
-              color={focused ? colors.primary : colors.textSecondary}
             />
           ),
         }}
@@ -82,10 +125,11 @@ export default function TabsLayout() {
           title: 'Profile',
           tabBarLabel: 'Profile',
           tabBarIcon: ({ size, focused }) => (
-            <Ionicons
-              name={focused ? 'person' : 'person-outline'}
+            <TabIcon
+              focused={focused}
+              activeName="person"
+              inactiveName="person-outline"
               size={size}
-              color={focused ? colors.primary : colors.textSecondary}
             />
           ),
         }}
@@ -93,3 +137,16 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  iconPill: {
+    width: 52,
+    height: 30,
+    borderRadius: radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconPillActive: {
+    backgroundColor: colors.primaryTint,
+  },
+});

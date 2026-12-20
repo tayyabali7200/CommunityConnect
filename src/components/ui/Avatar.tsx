@@ -27,6 +27,16 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function getAvatarColors(name: string): { bg: string; fg: string } {
+  const palette = colors.avatarPalette;
+  const normalized = name.trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) % 2147483647;
+  }
+  return palette[hash % palette.length];
+}
+
 export function Avatar({
   name,
   imageUrl,
@@ -55,6 +65,8 @@ export function Avatar({
     );
   }
 
+  const paletteColor = getAvatarColors(name);
+
   return (
     <View
       testID={testID}
@@ -63,11 +75,19 @@ export function Avatar({
       style={[
         styles.base,
         styles.fallback,
-        { width: dimension, height: dimension, borderRadius: radii.full },
+        {
+          width: dimension,
+          height: dimension,
+          borderRadius: radii.full,
+          backgroundColor: paletteColor.bg,
+          borderColor: paletteColor.bg,
+        },
         style,
       ]}
     >
-      <Text style={[styles.initials, { fontSize }]}>{getInitials(name)}</Text>
+      <Text style={[styles.initials, { fontSize, color: paletteColor.fg }]}>
+        {getInitials(name)}
+      </Text>
     </View>
   );
 }

@@ -33,6 +33,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs,
     borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   dot: {
     width: 6,

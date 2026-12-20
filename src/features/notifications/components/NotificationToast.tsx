@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
+import { colors, elevation, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
 
 const AUTO_HIDE_MS = 4000;
 
@@ -119,17 +119,17 @@ const styles = StyleSheet.create({
     zIndex: 1000,
   },
   toast: {
-    minHeight: TOUCH_TARGET_MIN,
+    minHeight: TOUCH_TARGET_MIN + 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radii.lg,
+    borderRadius: radii.lg + 2,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    elevation: 6,
+    paddingVertical: spacing.sm + 2,
+    ...elevation.floating,
   },
   pressed: {
     opacity: 0.9,

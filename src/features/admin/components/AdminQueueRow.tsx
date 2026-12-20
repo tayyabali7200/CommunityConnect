@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Card, Chip, StatusBadge } from '@/components/ui';
 import { type AdminQueueItem } from '@/features/admin/schemas';
 import { PostPhoto } from '@/features/posts/components/PostPhoto';
-import { type UrgencyLevel } from '@/features/posts/schemas';
-import { CATEGORY_META, colors, radii, spacing, typography } from '@/theme';
+import { getCategoryLabel, type UrgencyLevel } from '@/features/posts/schemas';
+import { colors, radii, spacing, typography } from '@/theme';
 import { timeAgo } from '@/utils/timeAgo';
 
 export interface AdminQueueRowProps {
@@ -32,23 +32,34 @@ function getUrgencyStyle(urgency: UrgencyLevel) {
 
 function AdminQueueRowInner({ item, rank, onPress }: AdminQueueRowProps) {
   const authorLabel = item.author_name?.trim() || 'Community Member';
+  const categoryLabel = getCategoryLabel(item.category, item.custom_category);
   const snippet = item.body.length > 140 ? `${item.body.slice(0, 140).trimEnd()}...` : item.body;
   const urgencyStyle = item.urgency ? getUrgencyStyle(item.urgency) : null;
   const [fadeOpacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(10));
 
   useEffect(() => {
-    Animated.timing(fadeOpacity, {
-      toValue: 1,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
-  }, [fadeOpacity]);
+    Animated.parallel([
+      Animated.timing(fadeOpacity, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeOpacity, translateY]);
 
   return (
-    <Animated.View style={{ opacity: fadeOpacity }}>
+    <Animated.View style={{ opacity: fadeOpacity, transform: [{ translateY }] }}>
       <Card
         onPress={onPress}
-        accessibilityLabel={`Rank ${rank}, ${CATEGORY_META[item.category].label} report with score ${item.score}`}
+        accessibilityLabel={`Rank ${rank}, ${categoryLabel} report with score ${item.score}`}
         style={styles.card}
       >
         <View style={styles.topRow}>
@@ -82,7 +93,7 @@ function AdminQueueRowInner({ item, rank, onPress }: AdminQueueRowProps) {
         </View>
 
         <View style={styles.metaRow}>
-          <Chip label={CATEGORY_META[item.category].label} category={item.category} />
+          <Chip label={categoryLabel} category={item.category} />
           {urgencyStyle ? (
             <View style={[styles.urgencyBadge, { backgroundColor: urgencyStyle.bg }]}>
               <Text style={[styles.urgencyText, { color: urgencyStyle.text }]}>

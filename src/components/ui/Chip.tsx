@@ -12,6 +12,7 @@ import {
 import {
   CATEGORY_META,
   colors,
+  elevation,
   radii,
   spacing,
   TOUCH_TARGET_MIN,
@@ -58,7 +59,7 @@ export function Chip({
       style={[
         styles.pill,
         selected
-          ? { backgroundColor: activeBg, borderColor: activeBorder }
+          ? [{ backgroundColor: activeBg, borderColor: activeBorder }, styles.selectedPill]
           : categoryColor
             ? { backgroundColor: categoryColor.tint, borderColor: categoryColor.tint }
             : styles.unselectedPill,
@@ -123,6 +124,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs + 2,
     borderRadius: radii.full,
     borderWidth: 1,
+  },
+  selectedPill: {
+    ...elevation.pill,
   },
   unselectedPill: {
     backgroundColor: colors.surface,

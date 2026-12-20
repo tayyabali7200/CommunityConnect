@@ -27,8 +27,9 @@ import {
 import { useActiveCommunity } from '@/features/communities/ActiveCommunityProvider';
 import { BeforeAfterCard } from '@/features/posts/components/BeforeAfterCard';
 import { PostPhoto } from '@/features/posts/components/PostPhoto';
+import { getCategoryLabel } from '@/features/posts/schemas';
 import { AppError } from '@/lib/errors';
-import { CATEGORY_META, colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
+import { colors, radii, spacing, TOUCH_TARGET_MIN, typography } from '@/theme';
 import { timeAgo } from '@/utils/timeAgo';
 
 export default function AdminPostDetailScreen() {
@@ -113,6 +114,7 @@ export default function AdminPostDetailScreen() {
     }
 
     const updates = updatesQuery.data ?? [];
+    const categoryLabel = getCategoryLabel(post.category, post.custom_category);
     const resolutionUpdate =
       post.status === 'resolved'
         ? [...updates].reverse().find((u) => Boolean(u.resolution_photo_path))
@@ -161,7 +163,7 @@ export default function AdminPostDetailScreen() {
           ) : null}
 
           <View style={styles.chipRow}>
-            <Chip label={CATEGORY_META[post.category].label} category={post.category} />
+            <Chip label={categoryLabel} category={post.category} />
           </View>
         </Card>
 

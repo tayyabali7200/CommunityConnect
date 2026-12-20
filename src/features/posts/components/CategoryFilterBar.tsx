@@ -4,9 +4,11 @@ import { Chip } from '@/components/ui';
 import { POST_CATEGORIES } from '@/features/posts/schemas';
 import { CATEGORY_META, colors, spacing, type CategoryKey } from '@/theme';
 
+export type CategoryFilter = CategoryKey | 'other' | null;
+
 export interface CategoryFilterBarProps {
-  selected: CategoryKey | null;
-  onSelect: (category: CategoryKey | null) => void;
+  selected: CategoryFilter;
+  onSelect: (category: CategoryFilter) => void;
 }
 
 export function CategoryFilterBar({ selected, onSelect }: CategoryFilterBarProps) {
@@ -32,6 +34,12 @@ export function CategoryFilterBar({ selected, onSelect }: CategoryFilterBarProps
           onPress={() => onSelect(selected === category ? null : category)}
         />
       ))}
+      <Chip
+        label="Other"
+        selected={selected === 'other'}
+        onPress={() => onSelect(selected === 'other' ? null : 'other')}
+        accessibilityLabel="Show custom category reports"
+      />
     </ScrollView>
   );
 }
@@ -39,7 +47,7 @@ export function CategoryFilterBar({ selected, onSelect }: CategoryFilterBarProps
 const styles = StyleSheet.create({
   wrapper: {
     flexGrow: 0,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   content: {
     paddingHorizontal: spacing.base,

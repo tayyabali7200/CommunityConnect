@@ -15,19 +15,26 @@ export const typography = {
     bold: '700',
   },
   variants: {
+    display: {
+      fontFamily,
+      fontSize: 30,
+      lineHeight: 36,
+      fontWeight: '700',
+      letterSpacing: -0.6,
+    },
     title: {
       fontFamily,
       fontSize: 24,
       lineHeight: 32,
       fontWeight: '700',
-      letterSpacing: -0.3,
+      letterSpacing: -0.4,
     },
     heading: {
       fontFamily,
       fontSize: 18,
       lineHeight: 24,
       fontWeight: '600',
-      letterSpacing: -0.2,
+      letterSpacing: -0.25,
     },
     body: {
       fontFamily,
@@ -40,6 +47,13 @@ export const typography = {
       fontSize: 12,
       lineHeight: 16,
       fontWeight: '500',
+    },
+    overline: {
+      fontFamily,
+      fontSize: 11,
+      lineHeight: 14,
+      fontWeight: '700',
+      letterSpacing: 0.7,
     },
   },
 } as const;
