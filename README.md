@@ -122,11 +122,11 @@ Postgres RLS filters **rows**, not columns. To guarantee members can never leak 
 
 ```mermaid
 flowchart LR
-  App["Expo App (Android / iOS)"] -->|Auth & RPCs (anon key)| SB["Supabase"]
+  App["Expo App (Android / iOS)"] -->|"Auth & RPCs (anon key)"| SB["Supabase"]
   App -->|Realtime WebSocket| RT["Supabase Realtime"]
   App -->|Signed URLs / JPEG Uploads| ST["Storage: post-photos (private)"]
   SB --> RLS["Postgres + RLS + Triggers"]
-  RLS --> DB["profiles · communities · memberships · posts · post_authors · votes · post_updates · notifications"]
+  RLS --> DB["profiles · communities · memberships · community_invites · posts · post_authors · votes · post_updates · notifications · join_attempts"]
   RLS --> RT
 ```
 
